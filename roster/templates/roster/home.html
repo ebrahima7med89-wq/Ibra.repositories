@@ -1,0 +1,92 @@
+{% extends "roster/base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Welcome, {{ user.first_name|default:user.username }}</h1>
+    <div class="muted">{{ today|date:"l d F Y" }}{% if period %} · roster period {{ period }}{% endif %}</div>
+  </div>
+  <div class="toolbar">
+    {% if can_make_requests %}<a class="btn primary" href="{% url 'my_requests' %}#off">Request off</a><a class="btn" href="{% url 'my_requests' %}#swap">Swap a shift</a>{% endif %}
+  </div>
+</div>
+
+{# ------------------------------------------------ KPIs for managers / supervisors #}
+{% if membership.role != "staff" %}
+<div class="grid-cards" style="margin-bottom:6px">
+  {% if pending_leaves is not None %}
+  <a class="card kpi {% if pending_leaves or pending_swaps %}warn{% endif %}" href="{% url 'approvals' %}" style="color:inherit;text-decoration:none">
+    <span class="l">Requests to decide</span><span class="v">{{ pending_leaves|add:pending_swaps }}</span>
+    <span class="muted small">{{ pending_leaves }} off/leave · {{ pending_swaps }} swaps</span></a>
+  {% endif %}
+  {% if today_totals %}
+  <a class="card kpi" href="{% url 'allocation' %}" style="color:inherit;text-decoration:none">
+    <span class="l">On duty today</span><span class="v">{{ today_totals.day.all }} / {{ today_totals.night.all }}</span>
+    <span class="muted small">day / night · sup. {{ today_supervisors.day|join:", "|default:"—" }}</span></a>
+  {% endif %}
+  <a class="card kpi {% if today_absent %}warn{% endif %}" href="{% url 'attendance' %}" style="color:inherit;text-decoration:none">
+    <span class="l">Absent today</span><span class="v">{{ today_absent|default:0 }}</span>
+    <span class="muted small">{{ today_marked|default:0 }} attendance marks so far</span></a>
+  {% if roster_status %}
+  <a class="card kpi" href="{% url 'dashboard' %}" style="color:inherit;text-decoration:none">
+    <span class="l">Rosters approved</span><span class="v">{{ roster_status.approved }} / {{ roster_status.approved|add:roster_status.submitted|add:roster_status.draft }}</span>
+    <span class="muted small">{{ roster_status.submitted }} waiting for you · {{ roster_status.draft }} draft</span></a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if to_approve %}
+<div class="section-title"><h2>Rosters waiting for your approval</h2></div>
+<div class="toolbar">{% for r in to_approve %}<a class="btn" href="{% url 'roster' r.pk %}">{{ r.unit.name }} <span class="status pending">review</span></a>{% endfor %}</div>
+{% endif %}
+
+{# ------------------------------------------------ my next 14 days #}
+{% if next_days %}
+<div class="section-title"><h2>My next two weeks</h2><a href="{% url 'my_schedule' %}" class="small">Full schedule →</a></div>
+<div class="days-strip">
+  {% for t in next_days %}
+    <div class="day-tile {% if t.date == today %}today{% endif %}" style="{% if t.code %}background:{{ t.color }}{% endif %}">
+      <div class="d">{{ t.date|date:"D j M" }}</div>
+      <div class="c">{{ t.code|default:"·" }}</div>
+      <div class="u">{{ t.unit.name|default:"off" }}</div>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if swaps_waiting_me %}
+<div class="section-title"><h2>Colleagues asking you to swap</h2></div>
+{% for s in swaps_waiting_me %}
+  <div class="req-card"><div class="head">
+    <div><strong>{{ s.requester }}</strong> asks: they give you their shift on <strong>{{ s.requester_date|date:"D d M" }}</strong>{% if s.partner_date != s.requester_date %}, you give them yours on <strong>{{ s.partner_date|date:"D d M" }}</strong>{% else %} (same-day exchange){% endif %}.
+      {% if s.reason %}<div class="muted small">“{{ s.reason }}”</div>{% endif %}</div>
+    <form method="post" action="{% url 'swap_answer' s.pk %}" class="toolbar">{% csrf_token %}<input type="hidden" name="next" value="{% url 'home' %}">
+      <button class="btn primary" name="answer" value="accept">Accept</button><button class="btn" name="answer" value="decline">Decline</button></form>
+  </div></div>
+{% endfor %}
+{% endif %}
+
+{% if my_leaves or my_swaps %}
+<div class="section-title"><h2>My recent requests</h2><a href="{% url 'my_requests' %}" class="small">All requests →</a></div>
+<div class="table-wrap"><table class="list">
+  {% for r in my_leaves %}<tr><td>{{ r.get_code_display }}</td><td>{{ r.start_date|date:"d M" }}{% if r.end_date != r.start_date %} – {{ r.end_date|date:"d M" }}{% endif %}</td><td><span class="status {{ r.status }}">{{ r.get_status_display }}</span></td></tr>{% endfor %}
+  {% for s in my_swaps %}<tr><td>Swap with {{ s.partner }}</td><td>{{ s.requester_date|date:"d M" }}{% if s.partner_date != s.requester_date %} ↔ {{ s.partner_date|date:"d M" }}{% endif %}</td><td><span class="status {{ s.status }}">{{ s.get_status_display }}</span></td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+{# ------------------------------------------------ coverage overview #}
+{% if overview %}
+<div class="section-title"><h2>Coverage this period</h2><a href="{% url 'manpower_dashboard' %}" class="small">Coverage dashboard →</a></div>
+<div class="card heat-wrap">
+  <table class="heat">
+    <tr><th></th>{% for d in days %}<th class="{% if d.weekend %}weekend{% endif %}">{{ d.date|date:"j" }}</th>{% endfor %}<th>Short</th></tr>
+    {% for o in overview %}
+      <tr><th class="rowh"><a href="{% url 'roster' o.roster.pk %}">{{ o.unit.name }}</a></th>
+        {% for c in o.strip %}<td class="{% if not o.has_rules %}na{% elif c.missing == 0 %}m0{% elif c.missing == 1 %}m1{% elif c.missing == 2 %}m2{% else %}m3{% endif %}" title="{{ c.date|date:'D d M' }}: {{ c.missing }} missing">{% if c.missing %}{{ c.missing }}{% endif %}</td>{% endfor %}
+        <td class="na"><strong class="{% if o.short_shifts %}neg{% else %}pos{% endif %}">{% if o.has_rules %}{{ o.short_shifts }}{% else %}—{% endif %}</strong></td></tr>
+    {% endfor %}
+  </table>
+  <div class="legend-row" style="margin-top:8px"><span><i style="background:var(--heat-ok)"></i>minimum met</span><span><i style="background:#fbe2bf"></i>1 missing</span><span><i style="background:#f7c3b9"></i>2 missing</span><span><i style="background:#ef9a8f"></i>3+ missing</span><span>Short = shifts below minimum</span></div>
+</div>
+{% endif %}
+{% endblock %}

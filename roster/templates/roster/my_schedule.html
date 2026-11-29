@@ -1,0 +1,45 @@
+{% extends "roster/base.html" %}
+{% block title %}My schedule{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>My schedule</h1>{% if period %}<div class="muted">{{ period }}</div>{% endif %}</div>
+  {% include "roster/_period_picker.html" %}
+</div>
+{% if not membership.employee %}
+  <div class="alert">Your login is not linked to an employee record yet. Ask your head nurse or an administrator.</div>
+{% elif not lines %}
+  <div class="card muted">You are not on any roster in this period.</div>
+{% endif %}
+{% for l in lines %}
+  <div class="card" style="margin-bottom:14px">
+    <h3>{{ l.line.roster.unit.name }} · {{ l.line.section.title }}
+      <span class="pill {{ l.line.roster.status }}">{{ l.line.roster.get_status_display }}</span></h3>
+    <div class="grid-cards" style="grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px">
+      {% for d in days %}
+        <div style="border:1px solid var(--border);border-radius:6px;padding:4px 6px;text-align:center;{% if d.weekend %}background:var(--weekend){% endif %}" data-date="{{ d.iso }}" class="day-tile">
+          <div class="small muted">{{ d.date|date:"D j M" }}</div>
+          <div style="font-weight:700;font-size:16px;min-height:22px" class="code"></div>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="small muted" style="margin-bottom:0">Shifts {{ l.stats.shifts|floatformat:"-1" }} · Hours {{ l.stats.hours|floatformat:"-1" }} of {{ l.line.target_hours|floatformat:"-1" }} · Balance <span class="{% if l.stats.balance < 0 %}neg{% else %}pos{% endif %}">{{ l.stats.balance|floatformat:"-1" }} h</span></p>
+    <script type="application/json" class="cells">{{ l.cells_json|safe }}</script>
+  </div>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+{{ colors|json_script:"colors-data" }}
+<script>
+  const COLORS = JSON.parse(document.getElementById("colors-data").textContent);
+  document.querySelectorAll(".card").forEach(card => {
+    const data = card.querySelector('script.cells');
+    if (!data) return;
+    const cells = JSON.parse(data.textContent);
+    card.querySelectorAll(".day-tile").forEach(t => {
+      const c = cells[t.dataset.date] || "";
+      t.querySelector(".code").textContent = c;
+      if (c && COLORS[c]) t.style.background = COLORS[c];
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "roster/base.html" %}
+{% block title %}Approvals{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Approvals</h1>
+    <div class="muted">Approving writes the change into the roster automatically. Warnings show when a shift would fall below its minimum.</div></div>
+</div>
+
+<div class="section-title"><h2>Off duty &amp; leave <span class="muted">({{ leave_items|length }})</span></h2></div>
+{% for it in leave_items %}{% with r=it.r %}
+  <div class="req-card">
+    <div class="head">
+      <div>
+        <strong>{{ r.employee }}</strong> <span class="muted">· {{ r.unit.name }}</span><br>
+        <span class="chip">{{ r.code }}</span> {{ r.get_code_display }} ·
+        <strong>{{ r.start_date|date:"D d M" }}{% if r.end_date != r.start_date %} – {{ r.end_date|date:"D d M" }}{% endif %}</strong>
+        ({{ r.days|length }} day{{ r.days|length|pluralize }})
+        {% if it.late %}<span class="status pending" title="Sent after the unit's request deadline">late request</span>{% endif %}
+        {% if r.reason %}<div class="muted small">“{{ r.reason }}”</div>{% endif %}
+        <div class="muted small">Sent {{ r.created_at|date:"d M H:i" }}</div>
+      </div>
+      <form method="post" action="{% url 'leave_decide' r.pk %}" class="toolbar">{% csrf_token %}
+        <input type="text" name="note" placeholder="Note (optional)" style="width:180px">
+        <button class="btn primary" name="decision" value="approve">Approve</button>
+        <button class="btn danger" name="decision" value="reject">Reject</button>
+      </form>
+    </div>
+    {% if it.overwrites %}<div class="small" style="margin-top:6px">Replaces:
+      {% for c in it.overwrites %}<span class="nowrap">{{ c.date|date:"d M" }} <span class="chip">{{ c.old }}</span><span class="arrow">→</span><span class="chip">{{ c.new }}</span></span> {% endfor %}</div>{% endif %}
+    {% if it.warnings %}<ul class="warn-list">{% for w in it.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    {% elif it.changes %}<div class="ok-line">✓ Coverage stays at or above the minimums.</div>
+    {% else %}<div class="muted small" style="margin-top:6px">No roster exists yet for these dates — the request will be applied when the period is created and respected by the scheduler.</div>{% endif %}
+  </div>
+{% endwith %}{% empty %}<div class="empty">No pending off/leave requests.</div>{% endfor %}
+
+<div class="section-title"><h2>Shift swaps <span class="muted">({{ swap_items|length }})</span></h2></div>
+{% for it in swap_items %}{% with s=it.s %}
+  <div class="req-card">
+    <div class="head">
+      <div><strong>{{ s.requester }}</strong> ⇄ <strong>{{ s.partner }}</strong> <span class="muted">· {{ s.roster.unit.name }}</span>
+        <span class="status {{ s.status }}">{{ s.get_status_display }}</span>
+        {% if s.reason %}<div class="muted small">“{{ s.reason }}”</div>{% endif %}</div>
+      {% if s.status == "approval" %}
+      <form method="post" action="{% url 'swap_decide' s.pk %}" class="toolbar">{% csrf_token %}
+        <input type="text" name="note" placeholder="Note (optional)" style="width:180px">
+        <button class="btn primary" name="decision" value="approve">Approve</button>
+        <button class="btn danger" name="decision" value="reject">Reject</button>
+      </form>
+      {% else %}<form method="post" action="{% url 'swap_cancel' s.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'approvals' %}"><button class="btn small">Cancel</button></form>{% endif %}
+    </div>
+    {% if it.rows %}
+    <table class="mini-grid">
+      <tr><th></th>{% for d in it.dates %}<th>{{ d|date:"D d M" }}</th>{% endfor %}</tr>
+      {% for row in it.rows %}<tr><td>{{ row.name }}</td>{% for c in row.cells %}<td><span class="chip">{{ c.now|default:"off" }}</span><span class="arrow">→</span><span class="chip">{{ c.after|default:"off" }}</span></td>{% endfor %}</tr>{% endfor %}
+    </table>{% endif %}
+    {% if it.warnings %}<ul class="warn-list">{% for w in it.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    {% elif s.status == "approval" %}<div class="ok-line">✓ No coverage or rest-rule problems.</div>{% endif %}
+  </div>
+{% endwith %}{% empty %}<div class="empty">No swaps waiting.</div>{% endfor %}
+
+{% if recent %}
+<div class="section-title"><h2>Recently decided</h2></div>
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>Person</th><th>Type</th><th>Dates</th><th>Status</th><th>By</th></tr></thead>
+  {% for r in recent %}<tr><td>{{ r.employee }}</td><td>{{ r.get_code_display }}</td><td>{{ r.start_date|date:"d M" }}{% if r.end_date != r.start_date %} – {{ r.end_date|date:"d M" }}{% endif %}</td>
+    <td><span class="status {{ r.status }}">{{ r.get_status_display }}</span></td><td class="muted">{{ r.decided_by|default:"" }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

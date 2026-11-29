@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+db.sqlite3
+staticfiles/
+.env
+*.xlsx
+*.xls
+*.xlsm
+*.zip
+.venv/

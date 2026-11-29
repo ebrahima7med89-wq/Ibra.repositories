@@ -1,0 +1,43 @@
+{% extends "roster/base.html" %}
+{% block title %}Coverage dashboard{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Coverage dashboard</h1>
+    <div class="muted">Every unit, every day: is each shift staffed to its minimum? Click a unit for the detail.</div></div>
+  {% include "roster/_period_picker.html" %}
+</div>
+
+<div class="grid-cards" style="margin-bottom:14px">
+  <div class="card kpi {% if totals.short %}warn{% else %}good{% endif %}"><span class="l">Short shifts</span><span class="v">{{ totals.short }}</span><span class="muted small">day/night shifts below minimum, all units</span></div>
+  <div class="card kpi {% if totals.missing %}warn{% endif %}"><span class="l">People missing</span><span class="v">{{ totals.missing }}</span><span class="muted small">sum of gaps across roles</span></div>
+  <div class="card kpi good"><span class="l">Units fully covered</span><span class="v">{{ totals.units_ok }} / {{ totals.units }}</span></div>
+  <a class="card kpi" href="{% url 'manpower' %}" style="color:inherit;text-decoration:none"><span class="l">Headcount vs required</span><span class="v">→</span><span class="muted small">staff numbers per level</span></a>
+</div>
+
+<div class="card heat-wrap" style="margin-bottom:14px">
+  <table class="heat">
+    <tr><th></th>{% for d in days %}<th class="{% if d.weekend %}weekend{% endif %}">{{ d.date|date:"D"|slice:":2" }}<br>{{ d.date|date:"j" }}</th>{% endfor %}<th>Short</th><th></th></tr>
+    {% for o in overview %}
+      <tr><th class="rowh"><a href="?unit={{ o.unit.pk }}{% if period %}&period={{ period.pk }}{% endif %}">{{ o.unit.name }}</a></th>
+        {% for c in o.strip %}<td class="{% if not o.has_rules %}na{% elif c.missing == 0 %}m0{% elif c.missing == 1 %}m1{% elif c.missing == 2 %}m2{% else %}m3{% endif %}" title="{{ c.date|date:'D d M' }}: {{ c.missing }} missing">{% if c.missing %}{{ c.missing }}{% endif %}</td>{% endfor %}
+        <td class="na"><strong class="{% if o.short_shifts %}neg{% else %}pos{% endif %}">{% if o.has_rules %}{{ o.short_shifts }}{% else %}—{% endif %}</strong></td>
+        <td class="na" style="width:auto"><span class="pill {{ o.roster.status }}">{{ o.roster.get_status_display }}</span></td></tr>
+    {% endfor %}
+  </table>
+  <div class="legend-row" style="margin-top:8px"><span><i style="background:var(--heat-ok)"></i>all minimums met</span><span><i style="background:#fbe2bf"></i>1 person missing</span><span><i style="background:#f7c3b9"></i>2 missing</span><span><i style="background:#ef9a8f"></i>3+ missing</span><span>— = no minimums set for the unit</span></div>
+</div>
+
+{% if detail %}
+<div class="card">
+  <div class="section-title" style="margin-top:0"><h2>{{ detail.roster.unit.name }}</h2>
+    <div class="toolbar"><a class="btn small" href="{% url 'roster' detail.roster.pk %}">Open roster</a><a class="btn small" href="{% url 'roster_rules' detail.roster.pk %}">Rules</a></div></div>
+  {% include "roster/_heatmap.html" with cov=detail.cov days=days %}
+  {% if detail.cov.shortfalls %}
+    <h3 style="margin-top:14px">Gaps</h3>
+    <table class="list small"><thead><tr><th>Date</th><th>Shift</th><th>Role</th><th class="num">On duty</th><th class="num">Minimum</th></tr></thead>
+      {% for s in detail.cov.shortfalls %}<tr><td>{{ s.date|date:"D d M" }}</td><td>{{ s.shift }}</td><td>{{ s.role }}</td><td class="num neg">{{ s.count }}</td><td class="num">{{ s.min }}</td></tr>{% endfor %}</table>
+  {% else %}<p class="pos">All minimums are met.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

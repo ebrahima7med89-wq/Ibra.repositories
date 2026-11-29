@@ -1,0 +1,7 @@
+<form method="get" class="toolbar no-print">
+  {% if date %}<input type="hidden" name="date" value="{{ date|date:'Y-m-d' }}">{% endif %}
+  <label class="muted small" for="period-select">Roster period</label>
+  <select id="period-select" name="period" onchange="this.form.submit()">
+    {% for p in periods %}<option value="{{ p.pk }}" {% if p.pk == period.pk %}selected{% endif %}>{{ p }} ({{ p.start_date|date:"d M" }} – {{ p.end_date|date:"d M" }})</option>{% endfor %}
+  </select>
+</form>

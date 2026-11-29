@@ -1,0 +1,30 @@
+{% extends "roster/base.html" %}
+{% block title %}Organization{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Nursing organization</h1>
+    <div class="muted">Built from the rosters: staff report to their unit head; interns report to the Education Head.</div>
+  </div>
+  {% include "roster/_period_picker.html" %}
+</div>
+<div class="card" style="margin-bottom:14px">
+  <h3>Nursing leadership</h3>
+  {% for m in leaders %}<div>{{ m.get_role_display }}: <strong>{{ m.employee|default:m.user.get_full_name|default:m.user.username }}</strong></div>
+  {% empty %}<div class="muted">Add Director / Assistant Director accounts in Setup → Memberships.</div>{% endfor %}
+</div>
+<div class="grid-cards" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
+{% for u in units %}
+  <div class="card">
+    <h3>{{ u.unit.name }}</h3>
+    <div class="small muted">{% if u.unit.is_supervisor_unit %}Supervisors{% else %}Unit head{% endif %}</div>
+    {% for h in u.heads %}<div><strong>{{ h.name }}</strong> <span class="muted small">{{ h.employee.staff_no|default_if_none:"" }}</span></div>
+    {% empty %}{% if not u.unit.is_supervisor_unit %}<div class="neg small">No head nurse on the roster</div>{% endif %}{% endfor %}
+    {% if u.staff %}<details style="margin-top:8px"><summary class="small">{{ u.staff|length }} staff</summary>
+      <ul class="small" style="margin:6px 0 0;padding-left:18px">{% for l in u.staff %}<li>{{ l.name }} <span class="muted">· {{ l.section.get_level_display }}</span></li>{% endfor %}</ul></details>{% endif %}
+    {% if u.interns %}<details style="margin-top:4px"><summary class="small">{{ u.interns|length }} interns (report to Education)</summary>
+      <ul class="small" style="margin:6px 0 0;padding-left:18px">{% for l in u.interns %}<li>{{ l.name }}</li>{% endfor %}</ul></details>{% endif %}
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "roster/base.html" %}
+{% block title %}{{ roster.unit.name }} rules{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="muted small"><a href="{% url 'dashboard' %}">Rosters</a> › <a href="{% url 'roster' roster.pk %}">{{ roster.unit.name }}</a> ›</div>
+    <h1>{{ roster.unit.name }}: coverage &amp; scheduling rules</h1>
+    <div class="muted">These rules drive the coverage dashboard, approval warnings and the auto-scheduler.</div>
+  </div>
+  <a class="btn" href="{% url 'roster' roster.pk %}">← Back to roster</a>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+  <h3>Coverage in {{ period }}</h3>
+  {% include "roster/_heatmap.html" with cov=coverage days=days %}
+  {% if coverage.shortfalls %}<p class="neg small" style="margin-bottom:0">{{ coverage.shortfalls|length }} shift/role combinations are below minimum.</p>{% endif %}
+</div>
+
+<form method="post">{% csrf_token %}
+<div class="cols">
+  <div class="card">
+    <h3>Minimum staff per shift</h3>
+    <table class="list">
+      <thead><tr><th>Role</th><th>Shift</th><th class="num">Every day</th><th class="num">{{ weekend_names }} (optional)</th></tr></thead>
+      {% for row in table %}{% for s in row.shifts %}
+        <tr><td>{% if forloop.first %}{{ row.label }}{% endif %}</td><td>{{ s.shift|capfirst }}</td>
+          <td class="num"><input type="number" min="0" max="50" name="min_{{ row.role }}_{{ s.shift }}" value="{{ s.base }}" style="width:70px" {% if not editable %}disabled{% endif %}></td>
+          <td class="num"><input type="number" min="0" max="50" name="wk_{{ row.role }}_{{ s.shift }}" value="{{ s.weekend }}" placeholder="same" style="width:70px" {% if not editable %}disabled{% endif %}></td></tr>
+      {% endfor %}{% endfor %}
+    </table>
+    <p class="muted small">“Nurses” counts charge and staff nurses (not head nurses or interns). “Charge nurse” is usually 1 so every shift has someone in charge.</p>
+    {% if editable %}<button class="btn" name="suggest" value="1" formnovalidate onclick="return confirm('Replace the minimums with what the current roster does on a typical day?')">Suggest from current roster</button>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3>Auto-scheduler rules</h3>
+    <div class="form-row"><label>Shift codes the scheduler may use for staff</label>
+      <div class="toolbar">{% for c in work_codes %}<label class="nowrap"><input type="checkbox" name="allowed" value="{{ c.code }}" {% if c.code in allowed %}checked{% endif %} {% if not editable %}disabled{% endif %}> <span class="chip" style="background:{{ c.color }}">{{ c.code }}</span> <span class="small muted">{{ c.hours|floatformat:"-1" }}h</span></label>{% endfor %}</div></div>
+    <div class="form-grid">
+      <div class="form-row"><label>Head nurse code (weekdays)</label>
+        <select name="head_nurse_code" {% if not editable %}disabled{% endif %}>{% for c in work_codes %}<option value="{{ c.code }}" {% if c.code == rules.head_nurse_code %}selected{% endif %}>{{ c.code }}</option>{% endfor %}</select></div>
+      <div class="form-row"><label>Max working days in a row</label><input type="number" min="1" max="14" name="max_consecutive_work_days" value="{{ rules.max_consecutive_work_days }}" {% if not editable %}disabled{% endif %}></div>
+      <div class="form-row"><label>Max nights in a row</label><input type="number" min="1" max="14" name="max_consecutive_nights" value="{{ rules.max_consecutive_nights }}" {% if not editable %}disabled{% endif %}></div>
+      <div class="form-row"><label>Allowed distance from target (hours)</label><input type="number" min="0" max="96" name="target_tolerance_hours" value="{{ rules.target_tolerance_hours }}" {% if not editable %}disabled{% endif %}></div>
+      <div class="form-row full"><label><input type="checkbox" name="rest_after_night" {% if rules.rest_after_night %}checked{% endif %} {% if not editable %}disabled{% endif %}> No day shift the morning after a night; a day off after every 24-hour (DN) shift</label></div>
+    </div>
+    <details style="margin-top:8px"><summary class="small">Priorities (advanced)</summary>
+      <div class="form-grid" style="margin-top:8px">
+        <div class="form-row"><label>Hit target hours</label><input type="number" min="0" max="100" name="weight_target" value="{{ rules.weight_target }}" {% if not editable %}disabled{% endif %}></div>
+        <div class="form-row"><label>Fair nights &amp; weekends</label><input type="number" min="0" max="100" name="weight_fairness" value="{{ rules.weight_fairness }}" {% if not editable %}disabled{% endif %}></div>
+        <div class="form-row"><label>Avoid single days off</label><input type="number" min="0" max="100" name="weight_isolated_off" value="{{ rules.weight_isolated_off }}" {% if not editable %}disabled{% endif %}></div>
+        <div class="form-row"><label>Request deadline (days before period)</label><input type="number" min="0" max="60" name="request_deadline_days" value="{{ rules.request_deadline_days }}" {% if not editable %}disabled{% endif %}></div>
+      </div>
+      <p class="muted small">Coverage always comes first (a missing person costs 1000). Higher numbers make that goal more important than the others.</p>
+    </details>
+  </div>
+</div>
+{% if editable %}<div style="margin-top:12px"><button class="btn primary">Save rules</button></div>{% endif %}
+</form>
+{% endblock %}

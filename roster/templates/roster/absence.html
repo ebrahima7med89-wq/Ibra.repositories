@@ -1,0 +1,66 @@
+{% extends "roster/base.html" %}
+{% block title %}Absence report{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Absence report</h1>
+    <div class="muted">{{ start|date:"d M Y" }} – {{ end|date:"d M Y" }} · planned leave from the rosters, unplanned absence from attendance marks</div></div>
+  <form method="get" class="toolbar no-print">
+    <input type="date" name="from" value="{{ start|date:'Y-m-d' }}" aria-label="From">
+    <input type="date" name="to" value="{{ end|date:'Y-m-d' }}" aria-label="To">
+    <select name="unit"><option value="">All units</option>{% for u in all_units %}<option value="{{ u.pk }}" {% if unit_id == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.name }}</option>{% endfor %}</select>
+    <button class="btn">Show</button>
+    <button class="btn" name="export" value="xlsx">⬇ Excel</button>
+    <button class="btn" type="button" onclick="window.print()">Print</button>
+  </form>
+</div>
+
+{% with d=rep.totals.shifts.day n=rep.totals.shifts.night %}
+<div class="grid-cards" style="margin-bottom:14px">
+  <div class="card kpi {% if d.rate > 5 %}warn{% endif %}"><span class="l">Day-shift absence</span><span class="v">{{ d.rate }}%</span><span class="muted small">{{ d.absent }} no-show · {{ d.sick }} sick of {{ d.scheduled }} shifts</span></div>
+  <div class="card kpi {% if n.rate > 5 %}warn{% endif %}"><span class="l">Night-shift absence</span><span class="v">{{ n.rate }}%</span><span class="muted small">{{ n.absent }} no-show · {{ n.sick }} sick of {{ n.scheduled }} shifts</span></div>
+  <div class="card kpi"><span class="l">Late arrivals</span><span class="v">{{ d.late|add:n.late }}</span><span class="muted small">{{ d.left_early|add:n.left_early }} left early</span></div>
+  <div class="card kpi"><span class="l">Planned leave days</span><span class="v">{{ rep.totals.planned_total }}</span><span class="muted small">{% for c, v in rep.totals.planned.items %}{{ c }} {{ v }}{% if not forloop.last %} · {% endif %}{% endfor %}</span></div>
+</div>
+{% endwith %}
+
+<div class="card" style="margin-bottom:14px">
+  <h3>Unplanned absences per day</h3>
+  <div class="trend">{% for t in rep.trend %}<div style="height:{{ t.pct }}%" title="{{ t.date|date:'D d M' }}: {{ t.day }} day, {{ t.night }} night"></div>{% endfor %}</div>
+  <div class="muted small" style="display:flex;justify-content:space-between"><span>{{ start|date:"d M" }}</span><span>{{ end|date:"d M" }}</span></div>
+</div>
+
+<h2>By unit and shift</h2>
+<div class="table-wrap">
+<table class="list">
+  <thead>
+    <tr><th rowspan="2">Unit</th><th colspan="5" style="text-align:center">Day shift</th><th colspan="5" style="text-align:center">Night shift</th><th colspan="{{ rep.codes|length|add:1 }}" style="text-align:center">Planned leave (days)</th></tr>
+    <tr><th class="num">Shifts</th><th class="num">No-show</th><th class="num">Sick</th><th class="num">Late</th><th class="num">Rate</th>
+        <th class="num">Shifts</th><th class="num">No-show</th><th class="num">Sick</th><th class="num">Late</th><th class="num">Rate</th>
+        {% for c in rep.codes %}<th class="num">{{ c }}</th>{% endfor %}<th class="num">Total</th></tr>
+  </thead>
+  <tbody>
+  {% for r in rep.rows %}
+    <tr><td><strong>{{ r.unit.name }}</strong></td>
+      {% for s in r.shifts.values %}
+        <td class="num">{{ s.scheduled }}</td><td class="num">{{ s.absent|default:"" }}</td><td class="num">{{ s.sick|default:"" }}</td><td class="num">{{ s.late|default:"" }}</td>
+        <td class="num {% if s.rate > 5 %}neg{% endif %}">{% if s.scheduled %}{{ s.rate }}%{% endif %}</td>
+      {% endfor %}
+      {% for c, v in r.planned.items %}<td class="num">{{ v|default:"" }}</td>{% endfor %}<td class="num"><strong>{{ r.planned_total|default:"" }}</strong></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>By person</h2>
+{% if rep.people %}
+<div class="table-wrap">
+<table class="list">
+  <thead><tr><th>Name</th><th>Unit</th><th class="num">No-show</th><th class="num">Sick call-in</th><th class="num">Late</th><th class="num">Late min.</th><th class="num">Left early</th>{% for c in rep.codes %}<th class="num">{{ c }}</th>{% endfor %}</tr></thead>
+  {% for p in rep.people %}<tr><td>{{ p.name }}</td><td class="muted">{{ p.unit }}</td>
+    <td class="num {% if p.absent %}neg{% endif %}">{{ p.absent|default:"" }}</td><td class="num">{{ p.sick|default:"" }}</td><td class="num">{{ p.late|default:"" }}</td><td class="num">{{ p.late_minutes|default:"" }}</td><td class="num">{{ p.left_early|default:"" }}</td>
+    {% for v in p.planned_list %}<td class="num">{{ v|default:"" }}</td>{% endfor %}</tr>{% endfor %}
+</table>
+</div>
+{% else %}<div class="empty">No absences recorded in this range.</div>{% endif %}
+<p class="muted small">Rate = (no-shows + sick call-ins) ÷ scheduled shifts. A 24-hour DN shift counts as one day and one night shift.</p>
+{% endblock %}

@@ -1,0 +1,202 @@
+{% extends "roster/base.html" %}
+{% load static %}
+{% block title %}{{ roster.unit.name }} roster{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="muted small no-print"><a href="{% url 'dashboard' %}">Rosters</a> ›</div>
+    <h1>{{ roster.unit.name }} <span class="pill {{ roster.status }}">{{ roster.get_status_display }}</span></h1>
+    <div class="muted">{{ period }} · {{ period.start_date|date:"d M" }} → {{ period.end_date|date:"d M Y" }}
+      {% if roster.review_note %} · Note: “{{ roster.review_note }}”{% endif %}</div>
+  </div>
+  <div class="toolbar no-print">
+    {% if siblings %}
+      <select onchange="location.href=this.value" aria-label="Go to unit">
+        {% for s in siblings %}<option value="{% url 'roster' s.pk %}" {% if s.pk == roster.pk %}selected{% endif %}>{{ s.unit.name }}</option>{% endfor %}
+      </select>
+    {% endif %}
+    {% if pending_requests and can_edit_rules %}<a class="btn" href="{% url 'approvals' %}">Requests <span class="badge">{{ pending_requests }}</span></a>{% endif %}
+    {% if not own_only %}<a class="btn" href="{% url 'roster_rules' roster.pk %}">Rules &amp; coverage</a>{% endif %}
+    {% if can_generate %}<button class="btn primary" type="button" onclick="document.getElementById('dlg-gen').showModal()">⚙ Auto-schedule</button>{% endif %}
+    {% if not own_only %}<a class="btn" href="{% url 'roster_export' roster.pk %}">⬇ Excel</a>{% endif %}
+    <button class="btn" onclick="window.print()">Print</button>
+    {% if can_submit %}
+      <form method="post" action="{% url 'roster_action' roster.pk 'submit' %}" onsubmit="return confirm('Submit this roster to the Director of Nursing for approval? You will not be able to edit it until it is returned.')">{% csrf_token %}<button class="btn primary">Submit for approval</button></form>
+    {% endif %}
+    {% if can_approve %}
+      <form method="post" action="{% url 'roster_action' roster.pk 'approve' %}">{% csrf_token %}<button class="btn primary">Approve &amp; lock</button></form>
+    {% endif %}
+    {% if can_reopen %}
+      <form method="post" action="{% url 'roster_action' roster.pk 'reopen' %}" onsubmit="var n=prompt('Reason for returning to draft (shown to the head nurse):', ''); if(n===null) return false; this.note.value=n;">{% csrf_token %}<input type="hidden" name="note"><button class="btn">Return to draft</button></form>
+    {% endif %}
+  </div>
+</div>
+
+{% if schedule_report %}{% with r=schedule_report %}
+<div class="card sched-panel {% if r.error or r.n_shortfalls %}bad{% endif %} no-print" style="margin-bottom:10px">
+  <div class="section-title" style="margin:0 0 6px"><h3 style="margin:0">Auto-schedule result</h3>
+    <span class="muted small">{{ r.mode|capfirst }} · {{ r.seconds }} s · {% if r.optimal %}best possible plan{% else %}good plan (time limit reached){% endif %}</span></div>
+  {% if r.error %}<p class="neg">{{ r.error }}</p>{% else %}
+  <p style="margin:0">Placed <strong>{{ r.written }}</strong> shifts and kept <strong>{{ r.fixed }}</strong> locked / leave cells.
+    {% if not r.n_shortfalls %}<span class="pos">Every shift meets its minimum.</span>{% else %}<span class="neg">{{ r.n_shortfalls }} gaps could not be filled — not enough staff available on those days:</span>{% endif %}</p>
+  {% if r.shortfalls %}<ul class="small" style="margin:6px 0">{% for s in r.shortfalls %}<li>{{ s.date }} {{ s.shift }} — {{ s.role }}: {{ s.count }} of {{ s.min }}</li>{% endfor %}</ul>{% endif %}
+  {% if r.hours %}<details><summary class="small">{{ r.hours|length }} people are more than the allowed distance from their target hours</summary>
+    <ul class="small">{% for h in r.hours %}<li>{{ h.name }}: {{ h.hours }} h of {{ h.target }} ({% if h.diff > 0 %}+{% endif %}{{ h.diff }})</li>{% endfor %}</ul></details>{% endif %}
+  {% if r.notes %}<details><summary class="small">Rule conflicts in locked cells</summary><ul class="small">{% for n in r.notes %}<li>{{ n }}</li>{% endfor %}</ul></details>{% endif %}
+  {% endif %}
+  <p class="muted small" style="margin:6px 0 0">Review and adjust by hand — anything you type becomes locked. Run again any time.</p>
+</div>
+{% endwith %}{% endif %}
+
+{% if editable %}
+<div class="card no-print" style="padding:10px 12px;margin-bottom:10px">
+  <div class="toolbar">
+    <span class="muted small">Click a cell (drag or Shift-click for a range), then type a code or press a button. Delete clears. Ctrl+C / Ctrl+V copies to and from Excel.</span>
+    <span class="save-state" id="save-state"></span>
+  </div>
+  <div class="legend" style="margin-top:8px" id="palette">
+    {% for c in codes %}<button class="code-btn" data-code="{{ c.code }}" style="background:{{ c.color }}" title="{{ c.label }}">{{ c.code }}</button>{% endfor %}
+    <button class="code-btn clear" data-code="">Clear</button>
+    <span class="muted small" style="margin-left:8px">Selected cells:</span>
+    <button class="code-btn clear" data-op="lock" title="The auto-scheduler will never change locked cells">● Lock</button>
+    <button class="code-btn clear" data-op="unlock">○ Unlock</button>
+  </div>
+  <div class="muted small" style="margin-top:6px">● dot = locked cell (typed by hand or from an approved request). The scheduler keeps locked cells and re-plans the rest.</div>
+</div>
+{% else %}
+<div class="legend no-print" style="margin-bottom:10px">
+  {% for c in codes %}<span class="code-btn" style="background:{{ c.color }};cursor:default" title="{{ c.label }}">{{ c.code }} <span class="muted" style="font-weight:400">{{ c.label }}</span></span>{% endfor %}
+</div>
+{% if roster.status != "draft" and not own_only %}<p class="muted small no-print">This roster is {{ roster.get_status_display|lower }} and locked for editing.</p>{% endif %}
+{% endif %}
+
+<div class="grid-wrap">
+<table class="roster" id="roster" data-api="{% url 'api_cells' roster.pk %}" data-editable="{{ editable|yesno:'1,0' }}">
+  <thead>
+    <tr>
+      <th class="sticky c-no" rowspan="2">No.</th>
+      <th class="sticky c-name" rowspan="2" style="text-align:left">Name</th>
+      <th class="sticky c-id" rowspan="2">ID</th>
+      {% for d in days %}<th class="{% if d.weekend %}weekend{% endif %}">{{ d.date|date:"j" }}</th>{% endfor %}
+      <th class="stat" title="Shifts worked (DN = 2)">Shifts</th>
+      <th class="stat" title="Hours credited (shifts + PH/AL)">Hours</th>
+      <th class="stat" title="Hours above (+) or below (−) target">± Hrs</th>
+      <th class="stat" title="Balance in 12-hour shifts (overtime if positive)">± Shifts</th>
+      <th class="stat">D</th><th class="stat">N</th><th class="stat">DN</th><th class="stat">PH</th><th class="stat">AL</th>
+      {% if editable %}<th class="stat no-print"></th>{% endif %}
+    </tr>
+    <tr class="dow">
+      {% for d in days %}<th class="{% if d.weekend %}weekend{% endif %}">{{ d.date|date:"D"|slice:":2" }}</th>{% endfor %}
+      <th colspan="{% if editable %}10{% else %}9{% endif %}"></th>
+    </tr>
+  </thead>
+  {% for s in sections %}
+  <tbody data-section="{{ s.section.id }}">
+    <tr class="section"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">{{ s.section.title }} <span class="muted" style="text-transform:none;font-weight:400">· {{ s.section.get_level_display }}</span></th><th colspan="{{ days|length|add:10 }}" style="text-align:left"></th></tr>
+    {% for l in s.lines %}
+    <tr data-line="{{ l.id }}" class="{% if l.mine %}mine{% endif %}" data-target="{{ l.line.target_hours }}">
+      <td class="sticky c-no">{{ forloop.counter }}</td>
+      <td class="sticky c-name" title="{{ l.name }}{% if l.line.employee.name_ar %} — {{ l.line.employee.name_ar }}{% endif %}{% if l.line.employee.job_title %} — {{ l.line.employee.job_title }}{% endif %}">{{ l.name }}</td>
+      <td class="sticky c-id">{{ l.staff_no|default_if_none:"" }}</td>
+      {% for d, code, lk in l.row %}<td class="cell{% if d.weekend %} weekend{% endif %}{% if lk %} lk{% endif %}" data-date="{{ d.iso }}">{{ code }}</td>{% endfor %}
+      <td class="stat" data-k="shifts">{{ l.stats.shifts|floatformat:"-1" }}</td>
+      <td class="stat" data-k="hours">{{ l.stats.hours|floatformat:"-1" }}</td>
+      <td class="stat" data-k="balance">{{ l.stats.balance|floatformat:"-1" }}</td>
+      <td class="stat" data-k="balance_shifts">{{ l.stats.balance_shifts|floatformat:"-2" }}</td>
+      <td class="stat" data-c="D">{{ l.stats.counts.D|default:"" }}</td>
+      <td class="stat" data-c="N">{{ l.stats.counts.N|default:"" }}</td>
+      <td class="stat" data-c="DN">{{ l.stats.counts.DN|default:"" }}</td>
+      <td class="stat" data-c="PH">{{ l.stats.counts.PH|default:"" }}</td>
+      <td class="stat" data-c="AL">{{ l.stats.counts.AL|default:"" }}</td>
+      {% if editable %}<td class="stat no-print"><button class="row-menu" title="Row options" data-line="{{ l.id }}" data-name="{{ l.name }}" data-section="{{ s.section.id }}" data-target="{{ l.line.target_hours }}">⋯</button></td>{% endif %}
+    </tr>
+    {% endfor %}
+    {% if not own_only %}
+    <tr class="total day"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">Total day</th>{% for d, dt, nt in s.totals %}<td class="{% if d.weekend %}weekend{% endif %}" data-date="{{ d.iso }}">{{ dt|default:"" }}</td>{% endfor %}<td colspan="{% if editable %}10{% else %}9{% endif %}"></td></tr>
+    <tr class="total night"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">Total night</th>{% for d, dt, nt in s.totals %}<td class="{% if d.weekend %}weekend{% endif %}" data-date="{{ d.iso }}">{{ nt|default:"" }}</td>{% endfor %}<td colspan="{% if editable %}10{% else %}9{% endif %}"></td></tr>
+    {% endif %}
+  </tbody>
+  {% endfor %}
+  {% if coverage and coverage.has_rules %}
+  <tfoot>
+    <tr class="covrow"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2" style="text-align:right;padding-right:8px;font-weight:500;font-size:12px">Coverage vs minimum</th>
+      {% for c in coverage.strip %}<td class="{% if c.issues %}short{% else %}ok{% endif %}" title="{% if c.issues %}{{ c.issues|join:' · ' }}{% else %}All minimums met{% endif %}">{% if c.issues %}{{ c.issues|length }}{% else %}✓{% endif %}</td>{% endfor %}
+      <td colspan="{% if editable %}10{% else %}9{% endif %}" class="small muted" style="text-align:left;padding-left:6px">{% if coverage.shortfalls %}{{ coverage.shortfalls|length }} gaps — hover for detail{% else %}all met{% endif %}</td></tr>
+  </tfoot>
+  {% endif %}
+</table>
+</div>
+
+{% if editable %}
+<div class="toolbar no-print" style="margin-top:12px">
+  <button class="btn" onclick="document.getElementById('dlg-add').showModal()">+ Add person</button>
+  <button class="btn" onclick="document.getElementById('dlg-section').showModal()">+ Add section</button>
+</div>
+
+<dialog id="dlg-gen">
+  <form method="post" action="{% url 'roster_generate' roster.pk %}" onsubmit="this.querySelector('button.primary').disabled=true;this.querySelector('button.primary').textContent='Working… (up to 30 s)'">{% csrf_token %}
+    <h3>Auto-schedule {{ roster.unit.name }}</h3>
+    <p class="muted small">Builds shifts from the unit's <a href="{% url 'roster_rules' roster.pk %}">coverage and scheduling rules</a>, approved leave, and last month's final days.</p>
+    <label class="form-row" style="flex-direction:row;gap:8px;align-items:flex-start"><input type="radio" name="mode" value="fill" checked>
+      <span><strong>Fill empty cells</strong><br><span class="muted small">Keeps every shift already in the roster.</span></span></label>
+    <label class="form-row" style="flex-direction:row;gap:8px;align-items:flex-start"><input type="radio" name="mode" value="rebuild">
+      <span><strong>Rebuild</strong><br><span class="muted small">Keeps only locked cells (● hand-typed, approved requests) and approved leave. Re-plans everything else.</span></span></label>
+    <div class="toolbar"><button class="btn primary">Generate</button><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-add">
+  <form method="post" action="{% url 'line_add' roster.pk %}">{% csrf_token %}
+    <h3>Add a person to {{ roster.unit.name }}</h3>
+    <div class="form-row"><label>Search employee (name, ID or job)</label>
+      <input type="text" id="emp-search" autocomplete="off" placeholder="Employee ID or name">
+      <div class="suggest" id="emp-suggest"></div></div>
+    <div class="form-row"><label for="f-staff">Employee ID</label><input type="number" name="staff_no" id="f-staff"></div>
+    <div class="form-row"><label for="f-name">Name (if new or not in HR list)</label><input type="text" name="name" id="f-name"></div>
+    <div class="form-row"><label for="f-sec">Section</label>
+      <select name="section" id="f-sec">{% for s in sections %}<option value="{{ s.section.id }}">{{ s.section.title }} · {{ s.section.get_level_display }}</option>{% endfor %}</select></div>
+    <div class="toolbar"><button class="btn primary">Add</button><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-section">
+  <form method="post" action="{% url 'section_add' roster.pk %}">{% csrf_token %}
+    <h3>Add a section</h3>
+    <div class="form-row"><label>Title</label><input type="text" name="title" required placeholder="e.g. Female Staff Nurses"></div>
+    <div class="form-row"><label>Level (decides how people are counted)</label>
+      <select name="level">{% for v, l in levels %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+    <div class="toolbar"><button class="btn primary">Add</button><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-row">
+  <form method="post" id="row-form">{% csrf_token %}
+    <h3 id="row-title">Row</h3>
+    <div class="form-row"><label>Section</label>
+      <select name="section" id="row-sec">{% for s in sections %}<option value="{{ s.section.id }}">{{ s.section.title }} · {{ s.section.get_level_display }}</option>{% endfor %}</select></div>
+    <div class="form-row"><label>Monthly target hours</label><input type="number" step="0.5" name="target_hours" id="row-target"></div>
+    <div class="toolbar">
+      <button class="btn primary">Save</button>
+      <button class="btn" name="move" value="up">↑ Move up</button>
+      <button class="btn" name="move" value="down">↓ Move down</button>
+      <button class="btn danger" name="remove" value="1" onclick="return confirm('Remove this person and all their shifts from this roster?')">Remove</button>
+      <button class="btn" type="button" onclick="this.closest('dialog').close()">Cancel</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if audit %}
+<details class="no-print" style="margin-top:16px"><summary class="muted">Recent changes</summary>
+  <table class="list small" style="margin-top:8px">{% for a in audit %}
+    <tr><td class="nowrap">{{ a.at|date:"d M H:i" }}</td><td>{{ a.user }}</td><td>{{ a.action }}</td><td class="muted">{% for k, v in a.detail.items %}{{ k }}: {{ v }} {% endfor %}</td></tr>
+  {% endfor %}</table></details>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{{ codes|json_script:"codes-data" }}
+<script>window.LINE_URL = "{% url 'line_update' roster.pk 0 %}".replace(/0$/, ""); window.EMP_URL = "{% url 'api_employees' %}";</script>
+<script src="{% static 'roster/roster.js' %}"></script>
+{% endblock %}

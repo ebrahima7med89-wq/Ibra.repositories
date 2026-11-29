@@ -1,0 +1,43 @@
+{% extends "roster/base.html" %}
+{% block title %}Manpower{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Department manpower</h1>
+    <div class="muted">Staff on each unit's roster vs. required. Positive = surplus, negative = deficit.</div>
+  </div>
+  {% include "roster/_period_picker.html" %}
+</div>
+<div class="grid-cards" style="margin-bottom:14px">
+  <div class="card kpi"><span class="l">On rosters</span><span class="v">{{ totals.current }}</span></div>
+  <div class="card kpi"><span class="l">Required</span><span class="v">{{ totals.required }}</span></div>
+</div>
+<form method="post">{% csrf_token %}
+<div class="table-wrap">
+  <table class="list">
+    <thead>
+      <tr><th>Unit</th>{% for l in level_labels %}<th class="num">{{ l }}</th>{% endfor %}<th class="num">Total</th></tr>
+    </thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><strong>{{ r.unit.name }}</strong></td>
+        {% for x in r.levels %}
+          <td class="num nowrap">
+            {{ x.current }} /
+            {% if editable %}<input type="number" min="0" name="req_{{ r.unit.id }}_{{ x.level }}" value="{{ x.required }}" style="width:58px" aria-label="Required {{ x.label }} in {{ r.unit.name }}">
+            {% else %}{{ x.required }}{% endif %}
+            <div class="small {% if x.variance < 0 %}neg{% elif x.variance > 0 %}pos{% else %}muted{% endif %}">{% if x.variance > 0 %}+{% endif %}{{ x.variance }}</div>
+          </td>
+        {% endfor %}
+        <td class="num"><strong>{{ r.current }}</strong> / {{ r.required }}
+          <div class="small {% if r.variance < 0 %}neg{% elif r.variance > 0 %}pos{% else %}muted{% endif %}">{% if r.variance > 0 %}+{% endif %}{{ r.variance }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="muted small">Each cell: current / required, with the variance below. "Nurse aid" includes technicians, porters and other support staff.</p>
+{% if editable %}<button class="btn primary">Save required numbers</button>{% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "roster/base.html" %}
+{% block title %}Not allowed{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px">
+  <h1>You can't open this page</h1>
+  <p class="muted">{{ exception|default:"Your role does not give access to this page or action." }}</p>
+  <a class="btn" href="{% url 'dashboard' %}">Back to rosters</a>
+</div>
+{% endblock %}

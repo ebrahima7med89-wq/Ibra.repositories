@@ -1,0 +1,11 @@
+<div class="heat-wrap">
+<table class="heat">
+  <tr><th></th>{% for d in days %}<th class="{% if d.weekend %}weekend{% endif %}">{{ d.date|date:"D"|slice:":2" }}<br>{{ d.date|date:"j" }}</th>{% endfor %}</tr>
+  {% for row in cov.rows %}
+    <tr><th class="rowh">{{ row.label }} · {{ row.shift }}</th>
+      {% for c in row.cells %}<td class="{% if c.state == 'none' %}{% else %}{{ c.state }}{% endif %}" title="{{ c.date|date:'D d M' }} {{ row.shift }}: {{ c.count }} on duty{% if c.min %}, minimum {{ c.min }}{% endif %}">{{ c.count }}</td>{% endfor %}</tr>
+  {% empty %}<tr><td class="na muted" style="width:auto">No staff or rules yet.</td></tr>
+  {% endfor %}
+</table>
+</div>
+<div class="legend-row" style="margin-top:8px"><span><i style="background:var(--heat-short)"></i>below minimum</span><span><i style="background:var(--heat-ok)"></i>exactly minimum</span><span><i style="background:var(--heat-over)"></i>above minimum</span><span><i style="background:var(--surface-2)"></i>no minimum set</span><span>Numbers = people on duty</span></div>

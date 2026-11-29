@@ -1,0 +1,119 @@
+{% extends "roster/base.html" %}
+{% block title %}My requests{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>My requests</h1><div class="muted">Ask for days off or leave, or swap a shift with a colleague. Your head nurse approves.</div></div>
+</div>
+
+<div class="cols">
+  <form class="card" id="off" method="post" action="{% url 'leave_create' %}">{% csrf_token %}
+    <h3>Request off duty / leave</h3>
+    <div class="form-grid">
+      <div class="form-row"><label for="lv-type">Type</label>
+        <select name="code" id="lv-type">{% for v, l in leave_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+      <div class="form-row"><label for="lv-unit">Unit</label>
+        <select name="unit" id="lv-unit">{% for u in units %}<option value="{{ u.pk }}">{{ u.name }}</option>{% endfor %}</select></div>
+      <div class="form-row"><label for="lv-start">From</label><input type="date" name="start" id="lv-start" required min="{{ today|date:'Y-m-d' }}"></div>
+      <div class="form-row"><label for="lv-end">To (optional)</label><input type="date" name="end" id="lv-end" min="{{ today|date:'Y-m-d' }}"></div>
+      <div class="form-row full"><label for="lv-reason">Reason (optional)</label><input type="text" name="reason" id="lv-reason" maxlength="300"></div>
+    </div>
+    <p class="muted small">Approved days are fixed in the roster, and the auto-scheduler always respects them.</p>
+    <button class="btn primary">Send request</button>
+  </form>
+
+  <form class="card" id="swap" method="post" action="{% url 'swap_create' %}">{% csrf_token %}
+    <h3>Swap a shift</h3>
+    {% if not my_shifts %}
+      <div class="empty">You have no upcoming shifts to swap.</div>
+    {% else %}
+    <div class="form-grid">
+      <div class="form-row full"><label for="sw-mine">My shift to give away</label>
+        <select name="my_date" id="sw-mine" required>
+          {% for s in my_shifts %}<option value="{{ s.date|date:'Y-m-d' }}" data-roster="{{ s.roster.pk }}">{{ s.date|date:"D d M" }} · {{ s.code }} · {{ s.roster.unit.name }}</option>{% endfor %}
+        </select>
+        <input type="hidden" name="roster" id="sw-roster" value="{{ my_shifts.0.roster.pk }}"></div>
+      <div class="form-row"><label for="sw-partner">Colleague</label>
+        <select name="partner" id="sw-partner" required>
+          {% for rid, people in colleagues.items %}{% for p in people %}<option value="{{ p.employee_id }}" data-roster="{{ rid }}">{{ p.name }}</option>{% endfor %}{% endfor %}
+        </select></div>
+      <div class="form-row"><label for="sw-their">Their shift I take</label>
+        <input type="date" name="their_date" id="sw-their" min="{{ today|date:'Y-m-d' }}"></div>
+      <div class="form-row full small muted" id="sw-preview">Pick a date to see your colleague's shift.</div>
+      <div class="form-row full"><label for="sw-reason">Reason (optional)</label><input type="text" name="reason" id="sw-reason" maxlength="300"></div>
+    </div>
+    <p class="muted small">Same date = you exchange shifts that day (e.g. your D for their N). Different dates = you cover each other.</p>
+    <button class="btn primary">Send to colleague</button>
+    {% endif %}
+  </form>
+</div>
+
+{% if swaps_in %}
+<div class="section-title"><h2>Swaps colleagues asked me for</h2></div>
+{% for s in swaps_in %}
+  <div class="req-card"><div class="head">
+    <div><strong>{{ s.requester }}</strong> · {{ s.roster.unit.name }} · their {{ s.requester_date|date:"D d M" }}{% if s.partner_date != s.requester_date %} ↔ your {{ s.partner_date|date:"D d M" }}{% else %} (same day){% endif %}
+      {% if s.reason %}<div class="muted small">“{{ s.reason }}”</div>{% endif %}</div>
+    <div class="toolbar"><span class="status {{ s.status }}">{{ s.get_status_display }}</span>
+      {% if s.status == "partner" %}<form method="post" action="{% url 'swap_answer' s.pk %}" class="toolbar">{% csrf_token %}
+        <button class="btn primary small" name="answer" value="accept">Accept</button><button class="btn small" name="answer" value="decline">Decline</button></form>{% endif %}</div>
+  </div></div>
+{% endfor %}
+{% endif %}
+
+<div class="section-title"><h2>My off / leave requests</h2></div>
+{% if leaves %}
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>Type</th><th>Dates</th><th>Unit</th><th>Status</th><th>Note from head nurse</th><th></th></tr></thead>
+  {% for r in leaves %}<tr>
+    <td>{{ r.get_code_display }}</td>
+    <td class="nowrap">{{ r.start_date|date:"D d M" }}{% if r.end_date != r.start_date %} – {{ r.end_date|date:"D d M" }}{% endif %}</td>
+    <td>{{ r.unit.name }}</td><td><span class="status {{ r.status }}">{{ r.get_status_display }}</span></td>
+    <td class="muted small">{{ r.decision_note }}</td>
+    <td>{% if r.status == "pending" or r.status == "approved" %}<form method="post" action="{% url 'leave_cancel' r.pk %}" onsubmit="return confirm('Cancel this request?')">{% csrf_token %}<button class="btn small">Cancel</button></form>{% endif %}</td>
+  </tr>{% endfor %}
+</table></div>
+{% else %}<div class="empty">No requests yet.</div>{% endif %}
+
+<div class="section-title"><h2>My swap requests</h2></div>
+{% if swaps_out %}
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>Colleague</th><th>Dates</th><th>Unit</th><th>Status</th><th></th></tr></thead>
+  {% for s in swaps_out %}<tr>
+    <td>{{ s.partner }}</td><td class="nowrap">{{ s.requester_date|date:"D d M" }}{% if s.partner_date != s.requester_date %} ↔ {{ s.partner_date|date:"D d M" }}{% endif %}</td>
+    <td>{{ s.roster.unit.name }}</td><td><span class="status {{ s.status }}">{{ s.get_status_display }}</span>{% if s.decision_note %}<div class="muted small">{{ s.decision_note }}</div>{% endif %}</td>
+    <td>{% if s.status == "partner" or s.status == "approval" %}<form method="post" action="{% url 'swap_cancel' s.pk %}">{% csrf_token %}<button class="btn small">Cancel</button></form>{% endif %}</td>
+  </tr>{% endfor %}
+</table></div>
+{% else %}<div class="empty">No swap requests yet.</div>{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const mine = document.getElementById("sw-mine");
+  if (!mine) return;
+  const roster = document.getElementById("sw-roster"), partner = document.getElementById("sw-partner");
+  const their = document.getElementById("sw-their"), preview = document.getElementById("sw-preview");
+  function syncRoster() {
+    const rid = mine.selectedOptions[0].dataset.roster;
+    roster.value = rid;
+    let first = null;
+    Array.from(partner.options).forEach(o => { o.hidden = o.dataset.roster !== rid; if (!o.hidden && !first) first = o; });
+    if (partner.selectedOptions[0] && partner.selectedOptions[0].hidden && first) partner.value = first.value;
+    if (!their.value) their.value = mine.value;
+    show();
+  }
+  function show() {
+    const d = their.value || mine.value;
+    fetch(`/api/roster/${roster.value}/codes?date=${d}`).then(r => r.json()).then(j => {
+      const c = j.codes[partner.value];
+      preview.textContent = `${partner.selectedOptions[0]?.text || "Colleague"} on ${d}: ${c || "off"}`;
+    });
+  }
+  mine.addEventListener("change", () => { their.value = mine.value; syncRoster(); });
+  partner.addEventListener("change", show);
+  their.addEventListener("change", show);
+  syncRoster();
+})();
+</script>
+{% endblock %}

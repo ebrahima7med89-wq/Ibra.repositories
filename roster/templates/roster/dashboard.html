@@ -1,0 +1,59 @@
+{% extends "roster/base.html" %}
+{% block title %}Rosters{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Unit rosters</h1>
+    {% if period %}<div class="muted">{{ period }} · {{ period.start_date|date:"D d M Y" }} → {{ period.end_date|date:"D d M Y" }}</div>{% endif %}
+  </div>
+  <div class="toolbar">
+    {% include "roster/_period_picker.html" %}
+    {% if can_manage_periods %}
+      <form method="post" action="{% url 'new_period' %}" onsubmit="return confirm('Create the next roster period? Staff lists are copied from the latest period; shifts start empty.')">
+        {% csrf_token %}<button class="btn primary">+ Next period</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if not period %}
+  <div class="card"><h3>No roster period yet</h3>
+    <p class="muted">Import the Excel workbook (see README) or create the first period.</p></div>
+{% else %}
+  <div class="grid-cards" style="margin-bottom:16px">
+    <div class="card kpi"><span class="l">Units</span><span class="v">{{ rosters|length }}</span></div>
+    <div class="card kpi"><span class="l">Draft</span><span class="v">{{ status_counts.draft }}</span></div>
+    <div class="card kpi"><span class="l">Waiting approval</span><span class="v">{{ status_counts.submitted }}</span></div>
+    <div class="card kpi"><span class="l">Approved</span><span class="v">{{ status_counts.approved }}</span></div>
+  </div>
+
+  {% if warnings %}
+    <div class="alert"><strong>{{ warnings|length }} thing{{ warnings|length|pluralize }} to check</strong>
+      <ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
+  {% endif %}
+
+  <div class="table-wrap">
+    <table class="list">
+      <thead><tr><th>Unit</th><th>Status</th><th class="num">Staff</th><th class="num">Shifts entered</th><th>Last action</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rosters %}
+        <tr>
+          <td><a href="{% url 'roster' r.pk %}"><strong>{{ r.unit.name }}</strong></a>
+            {% if r.unit.name != r.unit.code %}<span class="muted small">{{ r.unit.code }}</span>{% endif %}</td>
+          <td><span class="pill {{ r.status }}">{{ r.get_status_display }}</span></td>
+          <td class="num">{{ r.n_lines }}</td>
+          <td class="num">{{ r.n_cells }}</td>
+          <td class="muted small">
+            {% if r.approved_at and r.status == "approved" %}Approved {{ r.approved_at|date:"d M H:i" }} by {{ r.approved_by }}
+            {% elif r.submitted_at and r.status == "submitted" %}Submitted {{ r.submitted_at|date:"d M H:i" }} by {{ r.submitted_by }}
+            {% else %}—{% endif %}</td>
+          <td><a class="btn small" href="{% url 'roster' r.pk %}">Open</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="muted">No units assigned to your account. Ask an administrator.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

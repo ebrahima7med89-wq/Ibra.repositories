@@ -1,0 +1,38 @@
+{% extends "roster/base.html" %}
+{% block title %}Meals {{ date|date:"d M" }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Meals list</h1>
+    <div class="muted">{{ date|date:"l d F Y" }} · everyone on duty except head nurses</div>
+  </div>
+  <form class="daynav no-print" method="get">
+    <a class="btn" href="?date={{ prev|date:'Y-m-d' }}">‹</a>
+    <input type="date" name="date" value="{{ date|date:'Y-m-d' }}" onchange="this.form.submit()">
+    <a class="btn" href="?date={{ next|date:'Y-m-d' }}">›</a>
+    <button class="btn" type="button" onclick="window.print()">Print</button>
+  </form>
+</div>
+{% if not period %}<div class="alert">No roster period covers this date.</div>{% else %}
+<div class="table-wrap" style="max-width:520px;margin-bottom:16px">
+  <table class="list">
+    <thead><tr><th>Level</th><th class="num">Day meals</th><th class="num">Night meals</th></tr></thead>
+    <tr><td>Nurses (incl. supervisors &amp; interns)</td><td class="num">{{ totals.nurse.day }}</td><td class="num">{{ totals.nurse.night }}</td></tr>
+    <tr><td>Nurse aids &amp; other staff</td><td class="num">{{ totals.aid.day }}</td><td class="num">{{ totals.aid.night }}</td></tr>
+    <tr><th>Total</th><th class="num">{{ totals.all.day }}</th><th class="num">{{ totals.all.night }}</th></tr>
+  </table>
+</div>
+<div class="table-wrap">
+  <table class="list">
+    <thead><tr><th>Unit</th><th>Name</th><th>ID</th><th>Duty</th><th>Level</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td>{{ r.unit.name }}</td><td>{{ r.name }}{% if r.tag %} <span class="tag">({{ r.tag }})</span>{% endif %}</td>
+        <td class="muted">{{ r.staff_no|default_if_none:"" }}</td><td><strong>{{ r.duty }}</strong></td>
+        <td class="muted">{{ r.is_nurse|yesno:"Nurse,Nurse aid" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

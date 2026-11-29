@@ -1,0 +1,40 @@
+{% extends "roster/base.html" %}
+{% block title %}Attendance {{ date|date:"d M" }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Attendance</h1>
+    <div class="muted">{{ date|date:"l d F Y" }} · {{ shift|capfirst }} shift · {{ marked }} of {{ total }} marked</div></div>
+  <form class="daynav" method="get">
+    <a class="btn" href="?date={{ prev|date:'Y-m-d' }}&shift={{ shift }}">‹</a>
+    <input type="date" name="date" value="{{ date|date:'Y-m-d' }}" onchange="this.form.submit()">
+    <a class="btn" href="?date={{ next|date:'Y-m-d' }}&shift={{ shift }}">›</a>
+    <select name="shift" onchange="this.form.submit()"><option value="day" {% if shift == "day" %}selected{% endif %}>Day</option><option value="night" {% if shift == "night" %}selected{% endif %}>Night</option></select>
+  </form>
+</div>
+{% if not period %}<div class="alert">No roster period covers this date.</div>{% endif %}
+{% if groups %}
+<form method="post">{% csrf_token %}
+  <div class="toolbar" style="margin-bottom:10px">
+    <button class="btn" type="button" onclick="document.querySelectorAll('input[type=radio][value=present]').forEach(r=>{const g=document.querySelectorAll(`input[name='${r.name}']:checked`);if(!g.length)r.checked=true})">Mark everyone not yet marked as present</button>
+    <button class="btn primary">Save attendance</button>
+  </div>
+  {% for unit, rows in groups %}
+  <div class="card" style="margin-bottom:12px">
+    <h3>{{ unit.name }} <span class="muted small">({{ rows|length }} rostered)</span></h3>
+    {% for r in rows %}
+    <div class="att-row">
+      <div><strong>{{ r.name }}</strong>{% if r.tag %} <span class="tag">({{ r.tag }})</span>{% endif %}<div class="muted small">{{ r.section.title }}</div></div>
+      <div><span class="chip">{{ r.code }}</span></div>
+      <div class="att-opts">
+        {% for v, l in statuses %}<label class="{% if v != 'present' %}bad{% endif %}"><input type="radio" name="st_{{ r.line.id }}" value="{{ v }}" {% if r.att.status == v %}checked{% endif %}><span>{{ l }}</span></label>{% endfor %}
+      </div>
+      <div><input type="number" min="0" max="720" name="late_{{ r.line.id }}" value="{% if r.att.minutes_late %}{{ r.att.minutes_late }}{% endif %}" placeholder="min late" style="width:86px" title="Minutes late"></div>
+      <div><input type="text" name="note_{{ r.line.id }}" value="{{ r.att.note|default:'' }}" placeholder="Note" style="width:100%"></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <button class="btn primary">Save attendance</button>
+</form>
+{% else %}<div class="empty">Nobody is rostered on this shift in your units.</div>{% endif %}
+{% endblock %}

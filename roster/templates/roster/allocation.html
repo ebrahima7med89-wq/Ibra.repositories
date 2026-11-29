@@ -1,0 +1,71 @@
+{% extends "roster/base.html" %}
+{% block title %}Daily allocation {{ date|date:"d M" }}{% endblock %}
+{% block content %}
+<style>@media print { @page { size: A4 landscape; margin: 9mm; } }</style>
+<div class="alloc-print">
+<div class="print-only" style="margin-bottom:8px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:4px">
+    <div><strong style="font-size:16px">{{ org.name }} — Nursing Department</strong><br>Daily Nursing Allocation</div>
+    <div style="text-align:right"><strong>{{ date|date:"l d F Y" }}</strong><br>Printed {% now "d M Y H:i" %}</div>
+  </div>
+</div>
+<div class="page-head no-print">
+  <div>
+    <h1>Daily nursing allocation</h1>
+    <div class="muted">{{ date|date:"l d F Y" }}{% if period %} · {{ period }}{% endif %}</div>
+  </div>
+  <form class="daynav no-print" method="get">
+    <a class="btn" href="?date={{ prev|date:'Y-m-d' }}">‹</a>
+    <input type="date" name="date" value="{{ date|date:'Y-m-d' }}" onchange="this.form.submit()">
+    <a class="btn" href="?date={{ next|date:'Y-m-d' }}">›</a>
+    <button class="btn primary" type="button" onclick="window.print()">🖨 Print A4</button>
+  </form>
+</div>
+
+{% if not period %}<div class="alert">No roster period covers this date.</div>{% else %}
+<div class="grid-cards" style="margin-bottom:14px">
+  <div class="card"><div class="muted small">DAY SUPERVISOR</div><strong>{{ supervisors.day|join:", "|default:"—" }}</strong></div>
+  <div class="card"><div class="muted small">NIGHT SUPERVISOR</div><strong>{{ supervisors.night|join:", "|default:"—" }}</strong></div>
+  <div class="card kpi"><span class="l">Day: nurses / aids</span><span class="v">{{ totals.day.nurses }} / {{ totals.day.aids }}</span><span class="muted small">{{ totals.day.all }} total · excludes head nurses, interns</span></div>
+  <div class="card kpi"><span class="l">Night: nurses / aids</span><span class="v">{{ totals.night.nurses }} / {{ totals.night.aids }}</span><span class="muted small">{{ totals.night.all }} total</span></div>
+</div>
+
+<div class="table-wrap">
+<table class="alloc">
+  <thead>
+    <tr><th rowspan="2">Unit</th><th colspan="3">Day shift</th><th colspan="3">Night shift</th></tr>
+    <tr><th>Count</th><th>Nurses</th><th>Nurse aids</th><th>Count</th><th>Nurses</th><th>Nurse aids</th></tr>
+  </thead>
+  <tbody>
+  {% for row in table %}
+    <tr>
+      <td class="unit">{{ row.unit.name }}</td>
+      {% for shift in row.shifts %}
+        <td class="summary">
+          {% if shift.summary.HN %}HN {{ shift.summary.HN }}<br>{% endif %}
+          {% if shift.summary.CN %}CN {{ shift.summary.CN }}<br>{% endif %}
+          {% if shift.summary.SN %}N {{ shift.summary.SN }}<br>{% endif %}
+          {% if shift.summary.INT %}Int. {{ shift.summary.INT }}<br>{% endif %}
+          {% if shift.summary.NA %}NA {{ shift.summary.NA }}{% endif %}
+        </td>
+        {% for col in shift.cols %}
+        <td>
+          <ul class="who">{% for p in col.plain %}<li>{{ p.name }}{% if p.tag %} <span class="tag">({{ p.tag }})</span>{% endif %}{% if p.code == "DN" %} <span class="muted small">24h</span>{% endif %}</li>{% endfor %}</ul>
+          {% for title, people in col.groups %}
+            <div class="grp">{{ title }} ({{ people|length }})</div>
+            <ul class="who">{% for p in people %}<li>{{ p.name }}</li>{% endfor %}</ul>
+          {% endfor %}
+        </td>
+        {% endfor %}
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+<div class="print-only" style="margin-top:18px;display:flex;justify-content:space-between;font-size:12px">
+  <span>Day supervisor: ____________________</span><span>Night supervisor: ____________________</span><span>Director of Nursing: ____________________</span>
+</div>
+</div>
+{% endblock %}
