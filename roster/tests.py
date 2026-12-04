@@ -416,3 +416,20 @@ class LoginLockTests(TestCase):
         cache.clear()
         r = self.client.post(reverse("login"), {"username": "u1", "password": "right-pass-123!"})
         self.assertEqual(r.status_code, 302)
+
+
+class PrepareTestCommandTests(RosterTestCase):
+    def test_prepare_test_runs_twice(self):
+        from io import StringIO
+        from django.core.management import call_command
+        for i in range(4):
+            e = Employee.objects.create(org=self.org, staff_no=300 + i, name_en=f"SN {i}")
+            RosterLine.objects.create(roster=self.roster, section=self.sec_sn, employee=e)
+        logs = []
+        for _ in range(2):
+            out = StringIO()
+            call_command("prepare_test", stdout=out)
+            self.assertIn("Password for every test login", out.getvalue())
+            logs.append(out.getvalue()[:200])
+        self.assertEqual(SwapRequest.objects.count(), 1, logs)
+        self.assertEqual(LeaveRequest.objects.count(), 1)
