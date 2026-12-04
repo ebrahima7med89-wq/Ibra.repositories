@@ -432,4 +432,7 @@ class PrepareTestCommandTests(RosterTestCase):
             self.assertIn("Password for every test login", out.getvalue())
             logs.append(out.getvalue()[:200])
         self.assertEqual(SwapRequest.objects.count(), 1, logs)
+        test_roster = SwapRequest.objects.get().roster
+        self.assertNotEqual(test_roster.period, self.period)  # never the real (current) month
+        self.assertIn(f"/roster/{test_roster.pk}/", out.getvalue())
         self.assertEqual(LeaveRequest.objects.count(), 1)

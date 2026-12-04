@@ -74,15 +74,18 @@ class Command(BaseCommand):
 Ready. Test month: {period} ({period.start_date:%d %b} – {period.end_date:%d %b}).
 ER auto-scheduled in {rep['seconds']} s; waiting for you: {', '.join(notes) or 'nothing new'}.
 
-Open:  https://{host}
 Password for every test login:  {password}
+Sign in at https://{host} — one person at a time (Sign out between steps).
+Test roster (ER, test month):  https://{host}/roster/{roster.pk}/
+Test month overview:           https://{host}/?period={period.pk}
 
   1. nurse2      Home → Accept the swap
-  2. headnurse   Approvals → Approve both · then Rosters → ER → try ⚙ Auto-schedule → Submit for approval
-  3. don         Home (coverage heatmap) → Rosters → ER → Approve & lock
+  2. headnurse   Approvals → Approve both · then open the TEST ROSTER link → ⚙ Auto-schedule → Submit for approval
+  3. don         Open the TEST MONTH link (coverage heatmap) · then the TEST ROSTER link → Approve & lock
   4. supervisor  Attendance → mark someone Late → Save → Absence report · Allocation → Print A4
-  5. nurse       My schedule → choose the {period} period → see the swap and day off
+  5. nurse       Open the TEST MONTH link → My schedule → see the swap and day off
   6. charge      Try Approvals → you are not allowed (correct)
 
-Your real imported month was not changed. Running this again prints a new password (use the newest).
+Use only the links above for rosters: the Rosters menu opens the current month, which holds
+your real imported data — don't edit it. Running this again prints a new password (use the newest).
 """))
