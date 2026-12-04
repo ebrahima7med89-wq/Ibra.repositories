@@ -9,7 +9,7 @@
     <input type="date" name="to" value="{{ end|date:'Y-m-d' }}" aria-label="To">
     <select name="unit"><option value="">All units</option>{% for u in all_units %}<option value="{{ u.pk }}" {% if unit_id == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.name }}</option>{% endfor %}</select>
     <button class="btn">Show</button>
-    <button class="btn" name="export" value="xlsx">⬇ Excel</button>
+    <button class="btn" name="export" value="xlsx">{% include "roster/_icon.html" with name="download" %} Excel</button>
     <button class="btn" type="button" onclick="window.print()">Print</button>
   </form>
 </div>

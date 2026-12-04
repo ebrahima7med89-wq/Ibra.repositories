@@ -10,7 +10,7 @@
 <div class="login-wrap">
   <form method="post" class="card login-card">
     {% csrf_token %}
-    <div class="brand" style="margin-bottom:14px"><span class="logo">✚</span> Nursing Roster</div>
+    <div class="brand" style="margin-bottom:14px">{% include "roster/_mark.html" %} Nursing Roster</div>
     <h1>Sign in</h1>
     <p class="muted">Use the account your nursing office gave you.</p>
     {% if form.non_field_errors %}{% for e in form.non_field_errors %}<div class="alert">{% if "Too many" in e %}{{ e }}{% else %}Wrong username or password.{% endif %}</div>{% endfor %}

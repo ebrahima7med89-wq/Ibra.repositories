@@ -15,7 +15,8 @@
 
   function paint(td) {
     const c = CODES[td.textContent.trim()];
-    td.style.background = c && c.color.toLowerCase() !== "#ffffff" ? c.color : "";
+    td.style.backgroundColor = c && c.color.toLowerCase() !== "#ffffff" ? c.color : "";
+    td.classList.toggle("split", !!(c && c.day && c.night));  // 24 h shift: day corner on night
   }
   grid.flat().forEach(paint);
   table.querySelectorAll('td[data-k="balance"], td[data-k="balance_shifts"]').forEach(signColor);

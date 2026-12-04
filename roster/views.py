@@ -172,6 +172,7 @@ def my_schedule(request):
                  for d in days],
         "lines": lines,
         "colors": {c.code: c.color for c in services.code_map(request.org).values()},
+        "splits": [c.code for c in services.code_map(request.org).values() if c.is_day and c.is_night],
     })
 
 

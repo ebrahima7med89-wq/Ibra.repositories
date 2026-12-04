@@ -38,7 +38,8 @@ def home(request):
                 .select_related("roster__unit"):
             for a in l.assignments.filter(date__gte=today, date__lte=today + dt.timedelta(days=13)):
                 upcoming.append({"date": a.date, "code": a.code, "unit": l.roster.unit,
-                                 "color": cmap[a.code].color if a.code in cmap else "#fff"})
+                                 "color": cmap[a.code].color if a.code in cmap else "#fff",
+                                 "split": a.code in cmap and cmap[a.code].is_day and cmap[a.code].is_night})
         by_date = {u["date"]: u for u in upcoming}
         ctx["next_days"] = [by_date.get(today + dt.timedelta(days=i), {"date": today + dt.timedelta(days=i)})
                             for i in range(14)]

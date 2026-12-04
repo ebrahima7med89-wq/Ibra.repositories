@@ -18,9 +18,9 @@
     {% endif %}
     {% if pending_requests and can_edit_rules %}<a class="btn" href="{% url 'approvals' %}">Requests <span class="badge">{{ pending_requests }}</span></a>{% endif %}
     {% if not own_only %}<a class="btn" href="{% url 'roster_rules' roster.pk %}">Rules &amp; coverage</a>{% endif %}
-    {% if can_generate %}<button class="btn primary" type="button" onclick="document.getElementById('dlg-gen').showModal()">⚙ Auto-schedule</button>{% endif %}
-    {% if not own_only %}<a class="btn" href="{% url 'roster_export' roster.pk %}">⬇ Excel</a>{% endif %}
-    <button class="btn" onclick="window.print()">Print</button>
+    {% if can_generate %}<button class="btn primary" type="button" onclick="document.getElementById('dlg-gen').showModal()">Auto-schedule</button>{% endif %}
+    {% if not own_only %}<a class="btn" href="{% url 'roster_export' roster.pk %}">{% include "roster/_icon.html" with name="download" %} Excel</a>{% endif %}
+    <button class="btn" onclick="window.print()">{% include "roster/_icon.html" with name="printer" %} Print</button>
     {% if can_submit %}
       <form method="post" action="{% url 'roster_action' roster.pk 'submit' %}" onsubmit="return confirm('Submit this roster to the Director of Nursing for approval? You will not be able to edit it until it is returned.')">{% csrf_token %}<button class="btn primary">Submit for approval</button></form>
     {% endif %}
@@ -56,17 +56,17 @@
     <span class="save-state" id="save-state"></span>
   </div>
   <div class="legend" style="margin-top:8px" id="palette">
-    {% for c in codes %}<button class="code-btn" data-code="{{ c.code }}" style="background:{{ c.color }}" title="{{ c.label }}">{{ c.code }}</button>{% endfor %}
+    {% for c in codes %}<button class="code-btn{% if c.day and c.night %} split{% endif %}" data-code="{{ c.code }}" style="background-color:{{ c.color }}" title="{{ c.label }}">{{ c.code }}</button>{% endfor %}
     <button class="code-btn clear" data-code="">Clear</button>
     <span class="muted small" style="margin-left:8px">Selected cells:</span>
-    <button class="code-btn clear" data-op="lock" title="The auto-scheduler will never change locked cells">● Lock</button>
-    <button class="code-btn clear" data-op="unlock">○ Unlock</button>
+    <button class="code-btn clear" data-op="lock" title="The auto-scheduler will never change locked cells">{% include "roster/_icon.html" with name="lock" %} Lock</button>
+    <button class="code-btn clear" data-op="unlock">{% include "roster/_icon.html" with name="unlock" %} Unlock</button>
   </div>
   <div class="muted small" style="margin-top:6px">● dot = locked cell (typed by hand or from an approved request). The scheduler keeps locked cells and re-plans the rest.</div>
 </div>
 {% else %}
 <div class="legend no-print" style="margin-bottom:10px">
-  {% for c in codes %}<span class="code-btn" style="background:{{ c.color }};cursor:default" title="{{ c.label }}">{{ c.code }} <span class="muted" style="font-weight:400">{{ c.label }}</span></span>{% endfor %}
+  {% for c in codes %}<span class="code-btn{% if c.day and c.night %} split{% endif %}" style="background-color:{{ c.color }};cursor:default" title="{{ c.label }}">{{ c.code }} <span class="muted" style="font-weight:400">{{ c.label }}</span></span>{% endfor %}
 </div>
 {% if roster.status != "draft" and not own_only %}<p class="muted small no-print">This roster is {{ roster.get_status_display|lower }} and locked for editing.</p>{% endif %}
 {% endif %}
@@ -93,7 +93,7 @@
   </thead>
   {% for s in sections %}
   <tbody data-section="{{ s.section.id }}">
-    <tr class="section"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">{{ s.section.title }} <span class="muted" style="text-transform:none;font-weight:400">· {{ s.section.get_level_display }}</span></th><th colspan="{{ days|length|add:10 }}" style="text-align:left"></th></tr>
+    <tr class="section"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">{{ s.section.title }}{% with lv=s.section.get_level_display %}{% if lv|lower not in s.section.title|lower %} <span class="muted" style="font-weight:400">· {{ lv }}</span>{% endif %}{% endwith %}</th><th colspan="{{ days|length|add:10 }}" style="text-align:left"></th></tr>
     {% for l in s.lines %}
     <tr data-line="{{ l.id }}" class="{% if l.mine %}mine{% endif %}" data-target="{{ l.line.target_hours }}">
       <td class="sticky c-no">{{ forloop.counter }}</td>
@@ -112,7 +112,7 @@
       {% if editable %}<td class="stat no-print"><button class="row-menu" title="Row options" data-line="{{ l.id }}" data-name="{{ l.name }}" data-section="{{ s.section.id }}" data-target="{{ l.line.target_hours }}">⋯</button></td>{% endif %}
     </tr>
     {% endfor %}
-    {% if not own_only %}
+    {% if not own_only and s.lines|length > 1 %}
     <tr class="total day"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">Total day</th>{% for d, dt, nt in s.totals %}<td class="{% if d.weekend %}weekend{% endif %}" data-date="{{ d.iso }}">{{ dt|default:"" }}</td>{% endfor %}<td colspan="{% if editable %}10{% else %}9{% endif %}"></td></tr>
     <tr class="total night"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">Total night</th>{% for d, dt, nt in s.totals %}<td class="{% if d.weekend %}weekend{% endif %}" data-date="{{ d.iso }}">{{ nt|default:"" }}</td>{% endfor %}<td colspan="{% if editable %}10{% else %}9{% endif %}"></td></tr>
     {% endif %}

@@ -18,7 +18,7 @@
     <a class="btn" href="?date={{ prev|date:'Y-m-d' }}">‹</a>
     <input type="date" name="date" value="{{ date|date:'Y-m-d' }}" onchange="this.form.submit()">
     <a class="btn" href="?date={{ next|date:'Y-m-d' }}">›</a>
-    <button class="btn primary" type="button" onclick="window.print()">🖨 Print A4</button>
+    <button class="btn primary" type="button" onclick="window.print()">{% include "roster/_icon.html" with name="printer" %} Print A4</button>
   </form>
 </div>
 

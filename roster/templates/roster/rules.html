@@ -35,7 +35,7 @@
   <div class="card">
     <h3>Auto-scheduler rules</h3>
     <div class="form-row"><label>Shift codes the scheduler may use for staff</label>
-      <div class="toolbar">{% for c in work_codes %}<label class="nowrap"><input type="checkbox" name="allowed" value="{{ c.code }}" {% if c.code in allowed %}checked{% endif %} {% if not editable %}disabled{% endif %}> <span class="chip" style="background:{{ c.color }}">{{ c.code }}</span> <span class="small muted">{{ c.hours|floatformat:"-1" }}h</span></label>{% endfor %}</div></div>
+      <div class="toolbar">{% for c in work_codes %}<label class="nowrap"><input type="checkbox" name="allowed" value="{{ c.code }}" {% if c.code in allowed %}checked{% endif %} {% if not editable %}disabled{% endif %}> <span class="chip{% if c.is_day and c.is_night %} split{% endif %}" style="background-color:{{ c.color }}">{{ c.code }}</span> <span class="small muted">{{ c.hours|floatformat:"-1" }}h</span></label>{% endfor %}</div></div>
     <div class="form-grid">
       <div class="form-row"><label>Head nurse code (weekdays)</label>
         <select name="head_nurse_code" {% if not editable %}disabled{% endif %}>{% for c in work_codes %}<option value="{{ c.code }}" {% if c.code == rules.head_nurse_code %}selected{% endif %}>{{ c.code }}</option>{% endfor %}</select></div>

@@ -29,8 +29,10 @@
 {% endblock %}
 {% block scripts %}
 {{ colors|json_script:"colors-data" }}
+{{ splits|json_script:"splits-data" }}
 <script>
   const COLORS = JSON.parse(document.getElementById("colors-data").textContent);
+  const SPLITS = JSON.parse(document.getElementById("splits-data").textContent);
   document.querySelectorAll(".card").forEach(card => {
     const data = card.querySelector('script.cells');
     if (!data) return;
@@ -38,7 +40,8 @@
     card.querySelectorAll(".day-tile").forEach(t => {
       const c = cells[t.dataset.date] || "";
       t.querySelector(".code").textContent = c;
-      if (c && COLORS[c]) t.style.background = COLORS[c];
+      if (c && COLORS[c]) t.style.backgroundColor = COLORS[c];
+      t.classList.toggle("split", SPLITS.includes(c));
     });
   });
 </script>

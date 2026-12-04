@@ -10,43 +10,43 @@
 {% if membership %}
 {% with u=request.resolver_match.url_name %}
 <aside class="sidebar" id="sidebar">
-  <a class="brand" href="{% url 'home' %}"><span class="logo">✚</span><span>{{ org.name|default:"Nursing Roster" }}</span></a>
+  <a class="brand" href="{% url 'home' %}">{% include "roster/_mark.html" %}<span>{{ org.name|default:"Nursing Roster" }}</span></a>
   <nav class="side-nav">
-    <a href="{% url 'home' %}" class="{% if u == 'home' %}active{% endif %}"><span class="ic">⌂</span>Home</a>
+    <a href="{% url 'home' %}" class="{% if u == 'home' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="home" %}</span>Home</a>
 
     {% if membership.employee %}
     <div class="nav-label">Me</div>
-    <a href="{% url 'my_schedule' %}" class="{% if u == 'my_schedule' %}active{% endif %}"><span class="ic">▦</span>My schedule</a>
-    <a href="{% url 'my_requests' %}" class="{% if u == 'my_requests' %}active{% endif %}"><span class="ic">✎</span>My requests
+    <a href="{% url 'my_schedule' %}" class="{% if u == 'my_schedule' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="calendar" %}</span>My schedule</a>
+    <a href="{% url 'my_requests' %}" class="{% if u == 'my_requests' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="message" %}</span>My requests
       {% if badges.my_swaps %}<span class="badge">{{ badges.my_swaps }}</span>{% endif %}</a>
     {% endif %}
 
     {% if membership.role != "staff" %}
     <div class="nav-label">Scheduling</div>
-    <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' or u == 'roster' or u == 'roster_rules' %}active{% endif %}"><span class="ic">▤</span>Rosters</a>
+    <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' or u == 'roster' or u == 'roster_rules' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="table" %}</span>Rosters</a>
     {% if can_approve_requests %}
-    <a href="{% url 'approvals' %}" class="{% if u == 'approvals' %}active{% endif %}"><span class="ic">✓</span>Approvals
+    <a href="{% url 'approvals' %}" class="{% if u == 'approvals' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="check" %}</span>Approvals
       {% if badges.approvals %}<span class="badge">{{ badges.approvals }}</span>{% endif %}</a>
     {% endif %}
     {% endif %}
 
     {% if can_view_reports %}
     <div class="nav-label">Daily operations</div>
-    <a href="{% url 'allocation' %}" class="{% if u == 'allocation' %}active{% endif %}"><span class="ic">☰</span>Allocation</a>
-    {% if can_mark_attendance %}<a href="{% url 'attendance' %}" class="{% if u == 'attendance' %}active{% endif %}"><span class="ic">◉</span>Attendance</a>{% endif %}
-    <a href="{% url 'meals' %}" class="{% if u == 'meals' %}active{% endif %}"><span class="ic">◍</span>Meals</a>
+    <a href="{% url 'allocation' %}" class="{% if u == 'allocation' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="clipboard" %}</span>Allocation</a>
+    {% if can_mark_attendance %}<a href="{% url 'attendance' %}" class="{% if u == 'attendance' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="user-check" %}</span>Attendance</a>{% endif %}
+    <a href="{% url 'meals' %}" class="{% if u == 'meals' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="utensils" %}</span>Meals</a>
 
     <div class="nav-label">Insight</div>
-    <a href="{% url 'manpower_dashboard' %}" class="{% if u == 'manpower_dashboard' %}active{% endif %}"><span class="ic">▥</span>Coverage</a>
-    <a href="{% url 'manpower' %}" class="{% if u == 'manpower' %}active{% endif %}"><span class="ic">⚇</span>Headcount</a>
-    <a href="{% url 'absence' %}" class="{% if u == 'absence' %}active{% endif %}"><span class="ic">⚠</span>Absence report</a>
-    <a href="{% url 'organization' %}" class="{% if u == 'organization' %}active{% endif %}"><span class="ic">⌘</span>Organization</a>
+    <a href="{% url 'manpower_dashboard' %}" class="{% if u == 'manpower_dashboard' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="grid" %}</span>Coverage</a>
+    <a href="{% url 'manpower' %}" class="{% if u == 'manpower' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="users" %}</span>Headcount</a>
+    <a href="{% url 'absence' %}" class="{% if u == 'absence' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="user-x" %}</span>Absence report</a>
+    <a href="{% url 'organization' %}" class="{% if u == 'organization' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="network" %}</span>Organization</a>
     {% endif %}
 
     {% if can_manage_periods or user.is_staff %}
     <div class="nav-label">Admin</div>
-    {% if can_manage_periods %}<a href="{% url 'audit' %}" class="{% if u == 'audit' %}active{% endif %}"><span class="ic">≡</span>Activity log</a>{% endif %}
-    {% if user.is_staff %}<a href="{% url 'admin:index' %}"><span class="ic">⚙</span>Setup</a>{% endif %}
+    {% if can_manage_periods %}<a href="{% url 'audit' %}" class="{% if u == 'audit' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="history" %}</span>Activity log</a>{% endif %}
+    {% if user.is_staff %}<a href="{% url 'admin:index' %}"><span class="ic">{% include "roster/_icon.html" with name="sliders" %}</span>Setup</a>{% endif %}
     {% endif %}
   </nav>
   <div class="side-user">
@@ -62,8 +62,8 @@
   </div>
 </aside>
 <header class="mobilebar">
-  <button class="btn small" onclick="document.body.classList.toggle('nav-open')" aria-label="Menu">☰</button>
-  <span class="brand"><span class="logo">✚</span> {{ org.name }}</span>
+  <button class="btn small" onclick="document.body.classList.toggle('nav-open')" aria-label="Menu">{% include "roster/_icon.html" with name="menu" %}</button>
+  <span class="brand">{% include "roster/_mark.html" %} {{ org.name }}</span>
   {% if badges.approvals or badges.my_swaps %}<span class="badge">{{ badges.approvals|add:badges.my_swaps }}</span>{% endif %}
 </header>
 <div class="scrim" onclick="document.body.classList.remove('nav-open')"></div>

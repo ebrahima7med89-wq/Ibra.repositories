@@ -12,19 +12,19 @@ from .models import (
 
 # code, label, shift_units, hours, is_day, is_night, is_absence, color
 DEFAULT_SHIFT_CODES = [
-    ("D", "Day shift (12 h)", 1, 12, True, False, False, "#fff4c2"),
-    ("N", "Night shift (12 h)", 1, 12, False, True, False, "#cfe0ff"),
-    ("DN", "Day + night (24 h)", 2, 24, True, True, False, "#d9c8ff"),
-    ("M", "Morning shift (9 h)", 1, 9, True, False, False, "#ffe3c2"),
-    ("10", "10-hour day shift", 1, 10, True, False, False, "#fde7a8"),
-    ("OT", "Overtime shift (12 h)", 1, 12, True, False, False, "#ffc9c9"),
-    ("PH", "Public holiday", 0, 8, False, False, True, "#c8f0d4"),
-    ("AL", "Annual leave", 0, 8, False, False, True, "#a8e6be"),
-    ("SL", "Sick leave", 0, 0, False, False, True, "#f7d1e3"),
-    ("ML", "Maternity leave", 0, 0, False, False, True, "#f1c4f5"),
-    ("UL", "Unpaid leave", 0, 0, False, False, True, "#e3e3e3"),
-    ("R", "Rest / off", 0, 0, False, False, True, "#eef1f4"),
-    ("RESIGN", "Resigned", 0, 0, False, False, True, "#9aa3ad"),
+    ("D", "Day shift (12 h)", 1, 12, True, False, False, "#fde4a6"),
+    ("N", "Night shift (12 h)", 1, 12, False, True, False, "#b8c5ec"),
+    ("DN", "Day + night (24 h)", 2, 24, True, True, False, "#a5b4e3"),
+    ("M", "Morning shift (9 h)", 1, 9, True, False, False, "#feeec9"),
+    ("10", "10-hour day shift", 1, 10, True, False, False, "#fbdcae"),
+    ("OT", "Overtime shift (12 h)", 1, 12, True, False, False, "#f6c9a6"),
+    ("PH", "Public holiday", 0, 8, False, False, True, "#d3ead9"),
+    ("AL", "Annual leave", 0, 8, False, False, True, "#bfe3cb"),
+    ("SL", "Sick leave", 0, 0, False, False, True, "#f3d9d6"),
+    ("ML", "Maternity leave", 0, 0, False, False, True, "#e7e0ef"),
+    ("UL", "Unpaid leave", 0, 0, False, False, True, "#e5e7eb"),
+    ("R", "Rest / off", 0, 0, False, False, True, "#f1f3f5"),
+    ("RESIGN", "Resigned", 0, 0, False, False, True, "#c4c9d0"),
 ]
 
 STANDARD_HOURS_PER_SHIFT = Decimal(12)  # used to express the hour balance in shifts (workbook "OT" column)

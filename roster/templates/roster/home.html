@@ -3,8 +3,8 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Welcome, {{ user.first_name|default:user.username }}</h1>
-    <div class="muted">{{ today|date:"l d F Y" }}{% if period %} · roster period {{ period }}{% endif %}</div>
+    <h1>{{ today|date:"l j F" }}</h1>
+    <div class="muted">{% if period %}{{ period }} roster · {{ period.start_date|date:"j M" }} – {{ period.end_date|date:"j M Y" }}{% else %}{{ today|date:"Y" }}{% endif %}</div>
   </div>
   <div class="toolbar">
     {% if can_make_requests %}<a class="btn primary" href="{% url 'my_requests' %}#off">Request off</a><a class="btn" href="{% url 'my_requests' %}#swap">Swap a shift</a>{% endif %}
@@ -45,7 +45,7 @@
 <div class="section-title"><h2>My next two weeks</h2><a href="{% url 'my_schedule' %}" class="small">Full schedule →</a></div>
 <div class="days-strip">
   {% for t in next_days %}
-    <div class="day-tile {% if t.date == today %}today{% endif %}" style="{% if t.code %}background:{{ t.color }}{% endif %}">
+    <div class="day-tile{% if t.date == today %} today{% endif %}{% if t.split %} split{% endif %}" style="{% if t.code %}background-color:{{ t.color }}{% endif %}">
       <div class="d">{{ t.date|date:"D j M" }}</div>
       <div class="c">{{ t.code|default:"·" }}</div>
       <div class="u">{{ t.unit.name|default:"off" }}</div>
