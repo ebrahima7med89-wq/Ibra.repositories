@@ -161,7 +161,7 @@
     <label class="form-row" style="flex-direction:row;gap:8px;align-items:flex-start"><input type="radio" name="mode" value="rebuild">
       <span><strong>Rebuild</strong><br><span class="muted small">Keeps only locked cells (● hand-typed, approved requests) and approved leave. Re-plans everything else.</span></span></label>
     <div class="form-row" style="margin-top:6px"><label>How long to search</label>
-      <select name="depth"><option value="thorough" selected>Thorough — until the best plan is proven, up to 4 min (recommended)</option><option value="quick">Quick — about 25 s</option></select></div>
+      <select name="depth"><option value="quick" selected>Quick — about 25 s (covers duties first)</option><option value="thorough">Thorough — polishes hours and fairness, up to 4 min; the site is slower for others meanwhile</option></select></div>
     <div class="toolbar"><button class="btn primary">Generate</button><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
   </form>
 </dialog>
