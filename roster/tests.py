@@ -319,7 +319,7 @@ class SchedulerTests(FutureTestCase):
         self.assertEqual(Assignment.objects.get(line=self.l_sn, date=self.d1).code, "N")
         self.assertEqual(Assignment.objects.get(line=self.l_sn2, date=self.d2).code, "AL")
         # hard rules: rest after night, day off after DN, max 3 consecutive working days
-        for line in self.roster.lines.all():
+        for line in self.roster.lines.exclude(section__level=Level.HEAD_NURSE):
             cells = {a.date: cmap.get(a.code) for a in line.assignments.all()}
             run = 0
             for d in self.period.days:
@@ -331,10 +331,13 @@ class SchedulerTests(FutureTestCase):
                     self.assertFalse(c.is_day, f"{line.name} day after night {d}")
                 if p and p.is_day and p.is_night:
                     self.assertFalse(work, f"{line.name} works after DN {d}")
-        # head nurse only gets M on weekdays
-        hn_codes = set(self.l_hn.assignments.values_list("code", flat=True))
-        self.assertLessEqual(hn_codes, {"M"})
-        self.assertFalse(any(a.date.weekday() in self.org.weekend_set for a in self.l_hn.assignments.all()))
+                p2 = cells.get(d - dt.timedelta(days=2))
+                if p2 and p2.is_day and p2.is_night:
+                    self.assertFalse(work, f"{line.name} works two days after DN {d}")
+        # head nurse: M on exactly every Sunday–Thursday (none on leave here)
+        hn = {a.date: a.code for a in self.l_hn.assignments.all()}
+        self.assertEqual(set(hn.values()), {"M"})
+        self.assertEqual(set(hn), {d for d in self.period.days if d.weekday() in (6, 0, 1, 2, 3)})
 
     def test_reports_shortage_when_not_enough_staff(self):
         CoverageRule.objects.create(unit=self.er, role="nurses", shift="night", minimum=5)
@@ -498,3 +501,28 @@ class SchedulerExtraDayTests(FutureTestCase):
             run = run + 1 if Assignment.objects.filter(line=self.l_sn, date=d).exists() else 0
             longest = max(longest, run)
         self.assertEqual(longest, 3)  # max 2 + one extra, never more
+
+
+class SchedulerQualityTests(FutureTestCase):
+    def test_interns_no_dn_and_never_alone_and_gender_mix(self):
+        from .scheduler import gender_of
+        self.assertEqual(gender_of(Section(title="Female Staff Nurses")), "F")
+        self.assertEqual(gender_of(Section(title="Male Staff Nurses")), "M")
+        self.assertIsNone(gender_of(Section(title="Charge Nurses")))
+        male = Section.objects.create(unit=self.er, title="Male Staff Nurses", level=Level.STAFF_NURSE, sort_order=3)
+        female = Section.objects.create(unit=self.er, title="Female Staff Nurses", level=Level.STAFF_NURSE, sort_order=4)
+        interns = Section.objects.create(unit=self.er, title="Internship", level=Level.INTERN, sort_order=5)
+        RosterLine.objects.filter(roster=self.roster, section=self.sec_sn).delete()
+        for k, sec in enumerate([male] * 3 + [female] * 3 + [interns] * 2):
+            e = Employee.objects.create(org=self.org, staff_no=500 + k, name_en=f"P{k}")
+            RosterLine.objects.create(roster=self.roster, section=sec, employee=e)
+        CoverageRule.objects.create(unit=self.er, role="nurses", shift="day", minimum=1)
+        CoverageRule.objects.create(unit=self.er, role="nurses", shift="night", minimum=1)
+        rules = get_rules(self.er)
+        rules.allowed_codes = "D,N,DN"
+        rules.save()
+        rep = generate(self.roster, mode="rebuild", time_limit=20)
+        self.assertFalse(Assignment.objects.filter(line__section=interns, code="DN").exists())
+        self.assertEqual(rep["quality"].get("intern_alone", 0), 0)
+        self.assertEqual(rep["quality"].get("no_male", 0) + rep["quality"].get("no_female", 0), 0)
+        self.assertEqual(rep["shortfalls"], [])

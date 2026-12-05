@@ -239,16 +239,20 @@ def import_workbook(path, org_name, org_slug, replace=False, log=print):
 
     # ---- scheduler settings & coverage minimums learned from the imported rosters
     from .coverage import get_rules, suggest_minimums
+    from .models import CoverageRule, SchedulingRules
     order = [c for c, *_ in services.DEFAULT_SHIFT_CODES]
     for roster in UnitRoster.objects.filter(period=period).select_related("unit"):
         used = Counter(a.code for a in Assignment.objects.filter(
             line__roster=roster).exclude(line__section__level=Level.HEAD_NURSE))
         working = [c for c in order if used.get(c) and (cmap[c].is_day or cmap[c].is_night) and c not in ("M", "OT")]
-        rules = get_rules(roster.unit)
-        if working:
-            rules.allowed_codes = ",".join(working)
-            rules.save()
-        suggest_minimums(roster, save=True)
+        # first import only: a re-import must not undo rules and minimums the head nurses set
+        if not SchedulingRules.objects.filter(unit=roster.unit).exists():
+            rules = get_rules(roster.unit)
+            if working:
+                rules.allowed_codes = ",".join(working)
+                rules.save()
+        if not CoverageRule.objects.filter(unit=roster.unit).exists():
+            suggest_minimums(roster, save=True)
 
     for k, v in report.items():
         log(f"{k}: {v}")

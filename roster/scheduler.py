@@ -37,6 +37,17 @@ from .services import code_map
 COVERAGE_PENALTY = 1000
 # one extra day beyond "max days in a row": cheaper than a missing person, dearer than any comfort goal
 EXTRA_DAY_PENALTY = 400
+# quality of a covered shift: a charge nurse on it, interns never alone, male and female nurses
+QUALITY_PENALTY = 300
+WEIGHT_EVEN = 30          # per person of spread between the most and least staffed day (above minimum)
+WEIGHT_SHIFT_TYPES = 15   # per extra shift type a person rotates through (D, N, DN …)
+WEIGHT_NIGHT_BLOCK = 8    # per separate block of nights (nights come in runs, not scattered)
+HN_DAYS = {6, 0, 1, 2, 3}  # shortcut: head nurses work M Sunday–Thursday; make it a unit setting if a hospital differs
+
+
+def gender_of(section):
+    t = section.title.lower()
+    return "F" if "female" in t else ("M" if "male" in t else None)  # "female" contains "male": test it first
 
 
 class Var:
@@ -109,7 +120,12 @@ def generate(roster, mode="fill", time_limit=20, user=None, dry_run=False):
     for l in lines:
         level = l.section.level
         is_hn = level == Level.HEAD_NURSE
-        codes = ([hn_code] if hn_code else []) if is_hn else allowed
+        if is_hn:
+            codes = [hn_code] if hn_code else []
+        elif level == Level.INTERN:  # interns never get a 24 h shift
+            codes = [c for c in allowed if not (cmap[c].is_day and cmap[c].is_night)]
+        else:
+            codes = allowed
         for i, d in enumerate(days):
             v = Var()
             if (l.id, d) in fixed:
@@ -117,11 +133,13 @@ def generate(roster, mode="fill", time_limit=20, user=None, dry_run=False):
                 v.work, v.day, v.night, v.dn, v.hours = flags(v.fixed)
             else:
                 v.fixed = None
-                usable = [c for c in codes if not (is_hn and d.weekday() in weekend)]
+                usable = [c for c in codes if not (is_hn and d.weekday() not in HN_DAYS)]
                 for c in usable:
                     v.x[c] = model.NewBoolVar(f"x{l.id}_{i}_{c}")
                 if v.x:
                     model.AddAtMostOne(v.x.values())
+                if is_hn and v.x:
+                    model.Add(sum(v.x.values()) == 1)  # head nurse: M on every Sunday–Thursday
                 v.work = _sum(list(v.x.values()))
                 v.day = _sum([x for c, x in v.x.items() if cmap[c].is_day])
                 v.night = _sum([x for c, x in v.x.items() if cmap[c].is_night])
@@ -150,6 +168,12 @@ def generate(roster, mode="fill", time_limit=20, user=None, dry_run=False):
     extra_days = []
     kw, kn = rules.max_consecutive_work_days, rules.max_consecutive_nights
     for l in lines:
+        if l.section.level == Level.HEAD_NURSE:
+            continue  # fixed weekday pattern; day-only, so no rest or run-length rules apply
+        for i in range(-2, n - 2):  # a 24 h shift is followed by two days off
+            a, c = V[(l.id, i)], V[(l.id, i + 2)]
+            if a.fixed is None or c.fixed is None:
+                add_le([a.dn, c.work], 1, f"{l.name}: works two days after a 24 h shift ({days[i + 2]:%d %b})")
         for i in range(-1, n - 1):
             a, b = V[(l.id, i)], V[(l.id, i + 1)]
             if b.fixed is not None and a.fixed is not None:
@@ -194,14 +218,97 @@ def generate(roster, mode="fill", time_limit=20, user=None, dry_run=False):
                 short_vars[(role, shift, i)] = (short, m, terms)
                 costs.append(COVERAGE_PENALTY * short)
 
+    # ---- quality of each covered shift
+    nurse_lines = [l for l in lines if l.section.level in (Level.CHARGE_NURSE, Level.STAFF_NURSE)]
+    cn_lines = [l for l in lines if l.section.level == Level.CHARGE_NURSE]
+    int_lines = [l for l in lines if l.section.level == Level.INTERN]
+    by_gender = {g: [l for l in lines if l.section.level == Level.STAFF_NURSE and gender_of(l.section) == g]
+                 for g in ("M", "F")}
+    quality_vars = defaultdict(list)
+
+    def on(l, i, shift):
+        v = V[(l.id, i)]
+        return v.day if shift == "day" else v.night
+
+    def need(terms, kind):
+        if all(isinstance(t, int) for t in terms):
+            if sum(terms) < 1:
+                quality_vars[kind].append(1)
+            return
+        miss = model.NewBoolVar(f"q{kind}{len(quality_vars[kind])}")
+        model.Add(sum(terms) + miss >= 1)
+        costs.append(QUALITY_PENALTY * miss)
+        quality_vars[kind].append(miss)
+
+    for i, d in enumerate(days):
+        for shift in SHIFTS:
+            if not mins.get(CoverageRole.NURSES, shift, d):
+                continue  # a shift nobody has to staff needs no mix
+            if cn_lines and not mins.get(CoverageRole.CHARGE, shift, d):  # a charge minimum already does this
+                need([on(l, i, shift) for l in cn_lines], "no_charge")
+            if by_gender["M"] and by_gender["F"]:
+                need([on(l, i, shift) for l in by_gender["M"]], "no_male")
+                need([on(l, i, shift) for l in by_gender["F"]], "no_female")
+            if nurse_lines:
+                nurses = [on(l, i, shift) for l in nurse_lines]
+                for l in int_lines:
+                    x = on(l, i, shift)
+                    if isinstance(x, int) and not x:
+                        continue
+                    alone = model.NewBoolVar(f"alone{l.id}_{i}_{shift}")
+                    model.Add(alone >= x - sum(nurses))
+                    costs.append(QUALITY_PENALTY * alone)
+                    quality_vars["intern_alone"].append(alone)
+
+    # ---- even staffing: the surplus above minimum should be about the same every day
+    spreads = {}
+    for role in (CoverageRole.NURSES, CoverageRole.AIDS):
+        members = [l for l in lines if role in roles_for_level(l.section.level)]
+        if len(members) < 2:
+            continue
+        for shift in SHIFTS:
+            surplus = [sum(on(l, i, shift) for l in members) - mins.get(role, shift, d) for i, d in enumerate(days)]
+            if all(isinstance(s, int) for s in surplus):
+                continue
+            hi = model.NewIntVar(-100, 200, f"hi_{role}_{shift}")
+            lo = model.NewIntVar(-100, 200, f"lo_{role}_{shift}")
+            for s in surplus:
+                model.Add(hi >= s)
+                model.Add(lo <= s)
+            costs.append(WEIGHT_EVEN * (hi - lo))
+            spreads[(role, shift)] = (hi, lo)
+
+    # ---- real rotation patterns: few shift types per person, nights in blocks
+    pure_night = [c for c in allowed if cmap[c].is_night and not cmap[c].is_day]
+    for l in lines:
+        if l.section.level == Level.HEAD_NURSE:
+            continue
+        codes_used = {c for i in range(n) for c in V[(l.id, i)].x}
+        if len(codes_used) > 1:
+            for c in codes_used:
+                used = model.NewBoolVar(f"used{l.id}_{c}")
+                for i in range(n):
+                    if c in V[(l.id, i)].x:
+                        model.Add(used >= V[(l.id, i)].x[c])
+                costs.append(WEIGHT_SHIFT_TYPES * used)
+        for c in pure_night:
+            for i in range(n):
+                x = V[(l.id, i)].x.get(c)
+                if x is None:
+                    continue
+                prev_x = V[(l.id, i - 1)].x.get(c, 1 if V[(l.id, i - 1)].fixed == c else 0)
+                start = model.NewBoolVar(f"nb{l.id}_{i}")
+                model.Add(start >= x - prev_x)
+                costs.append(WEIGHT_NIGHT_BLOCK * start)
+
     # ---- hours vs target
     hours_expr = {}
     for l in lines:
         h = sum(V[(l.id, i)].hours for i in range(n))
         target = int(l.target_hours)
         hours_expr[l.id] = h
-        if all(V[(l.id, i)].fixed is not None for i in range(n)):
-            continue
+        if l.section.level == Level.HEAD_NURSE or all(V[(l.id, i)].fixed is not None for i in range(n)):
+            continue  # head nurse hours follow the fixed Sunday–Thursday pattern
         over = model.NewIntVar(0, 1000, f"over{l.id}")
         under = model.NewIntVar(0, 1000, f"under{l.id}")
         model.Add(h - target == over - under)
@@ -267,7 +374,12 @@ def generate(roster, mode="fill", time_limit=20, user=None, dry_run=False):
     report["extra_days"] = sorted({f"{l.name}: {kw + 1} days in a row up to {days[end]:%a %d %b}"
                                    for l, end, e in extra_days if solver.Value(e) and 0 <= end < n})
     tol = rules.target_tolerance_hours
+    report["quality"] = {k: sum(solver.Value(x) if not isinstance(x, int) else x for x in xs)
+                         for k, xs in quality_vars.items()}
+    report["quality"]["spread"] = max((solver.Value(hi) - solver.Value(lo) for hi, lo in spreads.values()), default=0)
     for l in lines:
+        if l.section.level == Level.HEAD_NURSE:
+            continue
         h = solver.Value(hours_expr[l.id]) if not isinstance(hours_expr[l.id], int) else hours_expr[l.id]
         diff = h - int(l.target_hours)
         if abs(diff) > tol:

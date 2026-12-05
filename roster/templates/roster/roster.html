@@ -45,6 +45,14 @@
   {% if r.shortfalls %}<ul class="small" style="margin:6px 0">{% for s in r.shortfalls %}<li>{{ s.date }} {{ s.shift }} — {{ s.role }}: {{ s.count }} of {{ s.min }}</li>{% endfor %}</ul>{% endif %}
   {% if r.hours %}<details><summary class="small">{{ r.hours|length }} people are more than the allowed distance from their target hours</summary>
     <ul class="small">{% for h in r.hours %}<li>{{ h.name }}: {{ h.hours }} h of {{ h.target }} ({% if h.diff > 0 %}+{% endif %}{{ h.diff }})</li>{% endfor %}</ul></details>{% endif %}
+  {% with q=r.quality %}{% if q %}
+  <p class="small" style="margin:6px 0">Quality:
+    {% if q.no_charge %}<span class="neg">{{ q.no_charge }} shift{{ q.no_charge|pluralize }} without a charge nurse</span> · {% endif %}
+    {% if q.intern_alone %}<span class="neg">{{ q.intern_alone }} time{{ q.intern_alone|pluralize }} an intern has no nurse on shift</span> · {% endif %}
+    {% if q.no_male or q.no_female %}<span class="neg">{{ q.no_male|add:q.no_female }} shift{{ q.no_male|add:q.no_female|pluralize }} without both a male and a female nurse</span> · {% endif %}
+    {% if not q.no_charge and not q.intern_alone and not q.no_male and not q.no_female %}<span class="pos">charge nurse, intern supervision and male/female mix on every shift</span> · {% endif %}
+    staffing varies by at most {{ q.spread }} person{{ q.spread|pluralize }} between days</p>
+  {% endif %}{% endwith %}
   {% if r.extra_days %}<details open><summary class="small">To cover every duty, {{ r.extra_days|length }} time{{ r.extra_days|length|pluralize }} someone works one day more than the “max days in a row” rule</summary><ul class="small">{% for x in r.extra_days %}<li>{{ x }}</li>{% endfor %}</ul></details>{% endif %}
   {% if r.notes %}<details><summary class="small">Rule conflicts in locked cells</summary><ul class="small">{% for n in r.notes %}<li>{{ n }}</li>{% endfor %}</ul></details>{% endif %}
   {% endif %}
