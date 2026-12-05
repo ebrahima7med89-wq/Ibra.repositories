@@ -133,3 +133,5 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 # Auto-scheduler: solver threads and time limit (small shared hosts: 1–2 threads).
 SCHEDULER_WORKERS = int(os.environ.get("SCHEDULER_WORKERS", "8"))
 SCHEDULER_TIME_LIMIT = int(os.environ.get("SCHEDULER_TIME_LIMIT", "25"))
+# "Thorough" runs until the plan is proven best, or this many seconds (web requests on small hosts end near 5 min)
+SCHEDULER_THOROUGH_LIMIT = int(os.environ.get("SCHEDULER_THOROUGH_LIMIT", "240"))

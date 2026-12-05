@@ -1,0 +1,67 @@
+{% load static %}
+{% with k=exec.kpi %}
+<form method="get" class="toolbar" style="margin:-4px 0 14px">
+  <label class="muted small" for="ex-period">Period</label>
+  <select id="ex-period" name="period" onchange="this.form.submit()">
+    {% for p in periods %}<option value="{{ p.pk }}" {% if p.pk == period.pk %}selected{% endif %}>{{ p }}</option>{% endfor %}
+  </select>
+  <label class="muted small" for="ex-date">Staffing on</label>
+  <input id="ex-date" type="date" name="date" value="{{ exec_date|date:'Y-m-d' }}" onchange="this.form.submit()">
+</form>
+
+<div class="grid-cards" style="margin-bottom:16px">
+  <div class="card kpi {% if k.short_shifts %}warn{% else %}good{% endif %}">
+    <span class="l">Shifts fully staffed</span>
+    <span class="v">{% if k.coverage_pct is not None %}{{ k.coverage_pct }}%{% else %}—{% endif %}</span>
+    <span class="muted small">{{ k.short_shifts }} short shifts · {{ k.missing }} people missing this period</span></div>
+  <a class="card kpi {% if k.today.day < k.today.min_day or k.today.night < k.today.min_night %}warn{% endif %}" href="{% url 'allocation' %}?date={{ exec_date|date:'Y-m-d' }}" style="color:inherit;text-decoration:none">
+    <span class="l">On duty {% if exec_date == today %}today{% else %}{{ exec_date|date:"j M" }}{% endif %}</span>
+    <span class="v">{{ k.today.day }} / {{ k.today.night }}</span>
+    <span class="muted small">day / night · minimum {{ k.today.min_day }} / {{ k.today.min_night }}</span></a>
+  <a class="card kpi {% if k.absent_today %}warn{% endif %}" href="{% url 'attendance' %}?date={{ exec_date|date:'Y-m-d' }}" style="color:inherit;text-decoration:none">
+    <span class="l">Absent {% if exec_date == today %}today{% else %}{{ exec_date|date:"j M" }}{% endif %}</span>
+    <span class="v">{{ k.absent_today }}</span><span class="muted small">no-shows and sick call-ins marked</span></a>
+  <a class="card kpi" href="{% url 'absence' %}?from={{ period.start_date|date:'Y-m-d' }}&to={{ period.end_date|date:'Y-m-d' }}" style="color:inherit;text-decoration:none">
+    <span class="l">Unplanned absence</span><span class="v">{{ k.absence_rate }}%</span>
+    <span class="muted small">of scheduled shifts this period · {{ k.planned_leave }} planned leave days</span></a>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+  <div class="section-title" style="margin-top:0">
+    <div><h2 style="margin:0">People missing per day</h2>
+      <div class="muted small">Shifts below their minimum, all units · click a day for details</div></div>
+    <div class="legend-row"><span><i style="background:#d4900f"></i>Day shift</span><span><i style="background:#3d55a8"></i>Night shift</span>
+      <button class="btn small" type="button" id="ex-table-toggle" aria-expanded="false">Show as table</button></div>
+  </div>
+  <div id="ex-chart" class="ex-chart" role="img" aria-label="People missing per day, day and night shifts"></div>
+  <div id="ex-tip" class="ex-tip" hidden></div>
+  <table class="list small" id="ex-table" hidden>
+    <thead><tr><th>Date</th><th class="num">Day missing</th><th class="num">Night missing</th></tr></thead>
+    <tbody>{% for d in exec.days %}<tr><td>{{ d.label }}</td><td class="num">{{ d.day }}</td><td class="num">{{ d.night }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <div id="ex-day" class="ex-day"><p class="muted small" style="margin:0">Select a day in the chart or the heatmap to see which units are short.</p></div>
+</div>
+
+<div class="cols" style="margin-bottom:8px">
+  <div class="card">
+    <h3>Staffing on {{ exec_date|date:"D j M" }}</h3>
+    <table class="list small sortable" id="ex-staff">
+      <thead><tr><th data-k="name">Unit</th><th class="num" data-k="day" data-num>Day</th><th class="num" data-k="night" data-num>Night</th><th class="num" data-k="absent" data-num>Absent</th><th class="num" data-k="short" data-num>Short shifts</th></tr></thead>
+      <tbody>{% for u in exec.units %}<tr>
+        <td data-v="{{ u.name }}">{% if u.roster %}<a href="{% url 'roster' u.roster %}">{{ u.name }}</a>{% else %}{{ u.name }}{% endif %}</td>
+        <td class="num {% if u.day < u.min_day %}neg{% endif %}" data-v="{{ u.day|add:0 }}">{{ u.day }} <span class="muted">/ {{ u.min_day }}</span></td>
+        <td class="num {% if u.night < u.min_night %}neg{% endif %}" data-v="{{ u.night }}">{{ u.night }} <span class="muted">/ {{ u.min_night }}</span></td>
+        <td class="num" data-v="{{ u.absent_today }}">{{ u.absent_today|default:"" }}</td>
+        <td class="num" data-v="{{ u.short_shifts|default_if_none:-1 }}">{{ u.short_shifts|default_if_none:"—" }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="muted small" style="margin-bottom:0">On duty / minimum (nurses + aids). Click a column header to sort.</p>
+  </div>
+  <div class="card">
+    <h3>Unplanned absence by unit</h3>
+    <div id="ex-absence" class="rank"></div>
+    <p class="muted small" style="margin-bottom:0">No-shows and sick call-ins ÷ scheduled shifts, {{ period }}. Planned leave (AL, PH, SL…) shown on hover.</p>
+  </div>
+</div>
+{{ exec|json_script:"exec-data" }}
+<script src="{% static 'roster/dashboard.js' %}" defer></script>
+{% endwith %}

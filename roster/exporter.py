@@ -77,3 +77,33 @@ def roster_to_xlsx(roster):
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+def meals_to_xlsx(org, date, data):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Meals"
+    ws.append([f"{org.name} · Meals list"])
+    ws["A1"].font = Font(bold=True, size=13)
+    ws.append([date.strftime("%A %d %B %Y")])
+    ws.append([])
+    t = data["totals"]
+    ws.append(["", "Day meals", "Night meals"])
+    ws.append(["Nurses", t["nurse"]["day"], t["nurse"]["night"]])
+    ws.append(["Nurse aids & other staff", t["aid"]["day"], t["aid"]["night"]])
+    ws.append(["Total", t["all"]["day"], t["all"]["night"]])
+    for r in (4, 7):
+        for c in ws[r]:
+            c.font = Font(bold=True)
+    ws.append([])
+    ws.append(["Unit", "Name", "ID", "Duty", "Level"])
+    for c in ws[ws.max_row]:
+        c.font = Font(bold=True)
+    for r in data["rows"]:
+        ws.append([r["unit"].name, r["name"] + (f" ({r['tag']})" if r["tag"] else ""), r["staff_no"], r["duty"],
+                   "Nurse" if r["is_nurse"] else "Nurse aid"])
+    for col, w in zip("ABCDE", (26, 30, 10, 8, 12)):
+        ws.column_dimensions[col].width = w
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

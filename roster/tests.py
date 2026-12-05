@@ -436,3 +436,65 @@ class PrepareTestCommandTests(RosterTestCase):
         self.assertNotEqual(test_roster.period, self.period)  # never the real (current) month
         self.assertIn(f"/roster/{test_roster.pk}/", out.getvalue())
         self.assertEqual(LeaveRequest.objects.count(), 1)
+
+
+class ExcelUploadTests(RosterTestCase):
+    def _file(self):
+        import io
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Anything"
+        ws.append(["ER schedule — any title"])
+        ws.append([])
+        start = self.period.start_date
+        days = [start + dt.timedelta(days=i) for i in range(10)]
+        ws.append(["", "Staff", "Notes", "Emp #"] + [d.day for d in days] + ["Total"])  # day numbers, extra cols
+        ws.append(["", "Staff Nurses"])
+        ws.append([1, "Nurse One", "x", 2] + ["D", None, "N", "dn", 10, "?", None, None, None, None] + [5])
+        ws.append([2, "Brand New", "", 777777] + ["N"] * 10 + [10])
+        ws.append(["", "Total day"] + [None, None] + [1, 2, 1, 2, 1, 2, 1, 1, 1, 1])  # counts, not a header
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        buf.name = "x.xlsx"
+        return buf, days
+
+    def test_layout_free_upload(self):
+        cmap = services.code_map(self.org)
+        f, days = self._file()
+        services.set_cell(self.l_sn, days[1], "AL", cmap)  # empty in the file → cleared
+        services.set_cell(self.l_sn, days[5], "D", cmap)   # "?" in the file → left as it was
+        self.client.force_login(self.u_hn)
+        r = self.client.post(reverse("roster_upload", args=[self.roster.pk]), {"file": f}, follow=True)
+        msgs = [str(m) for m in r.context["messages"]]
+        self.assertTrue(any("Added to the roster: Brand New (777777)" in m for m in msgs), msgs)
+        got = {a.date: a.code for a in Assignment.objects.filter(line=self.l_sn)}
+        self.assertEqual(got, {days[0]: "D", days[2]: "N", days[3]: "DN", days[4]: "10", days[5]: "D"})
+        new = RosterLine.objects.get(roster=self.roster, employee__staff_no=777777)
+        self.assertEqual(new.section, self.sec_sn)
+        self.assertEqual(new.assignments.count(), 10)
+        self.assertTrue(new.assignments.first().locked)
+
+    def test_upload_permissions(self):
+        f, _ = self._file()
+        self.client.force_login(self.u_cn)
+        self.assertEqual(self.client.post(reverse("roster_upload", args=[self.roster.pk]), {"file": f}).status_code, 403)
+
+
+class SchedulerExtraDayTests(FutureTestCase):
+    def test_bends_by_one_day_only_to_cover(self):
+        RosterLine.objects.filter(roster=self.roster).exclude(pk=self.l_sn.pk).delete()  # one nurse left
+        CoverageRule.objects.create(unit=self.er, role="nurses", shift="day", minimum=1)
+        rules = get_rules(self.er)
+        rules.allowed_codes, rules.max_consecutive_work_days = "D", 2
+        rules.save()
+        self.l_sn.target_hours = 400  # hours are not the limit here
+        self.l_sn.save()
+        rep = generate(self.roster, mode="rebuild", time_limit=10)
+        self.assertTrue(rep["extra_days"])
+        run = longest = 0
+        for d in self.period.days:
+            run = run + 1 if Assignment.objects.filter(line=self.l_sn, date=d).exists() else 0
+            longest = max(longest, run)
+        self.assertEqual(longest, 3)  # max 2 + one extra, never more

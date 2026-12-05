@@ -108,6 +108,7 @@ def roster_view(request, pk):
     days = [{"date": d, "iso": d.isoformat(), "weekend": d.weekday() in weekend} for d in grid["days"]]
     for s in grid["sections"]:
         s["totals"] = list(zip(days, s["day_totals"], s["night_totals"]))
+        s["has_day"], s["has_night"] = any(s["day_totals"]), any(s["night_totals"])
         for l in s["lines"]:
             l["row"] = [(d, l["cells"].get(d["iso"], ""), d["iso"] in l["locked"]) for d in days]
             l["mine"] = bool(m.employee_id and l["line"].employee_id == m.employee_id)
@@ -182,6 +183,10 @@ def allocation(request):
     period = _period(request)
     date = _date(request, period)
     data = services.daily_allocation(request.org, date)
+    # print: one portrait page per shift
+    data["pages"] = [{"label": label, "key": key, "supervisors": data["supervisors"][key], "totals": data["totals"][key],
+                      "rows": [(row["unit"], row[key]) for row in data["table"]]}
+                     for label, key in (("Day shift", "day"), ("Night shift", "night"))]
     return render(request, "roster/allocation.html", {"date": date, **data,
                                                        "prev": date - dt.timedelta(days=1),
                                                        "next": date + dt.timedelta(days=1)})
@@ -193,6 +198,12 @@ def meals(request):
     period = _period(request)
     date = _date(request, period)
     data = services.meals_list(request.org, date)
+    if request.GET.get("export") == "xlsx":
+        from .exporter import meals_to_xlsx
+        resp = HttpResponse(meals_to_xlsx(request.org, date, data),
+                            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        resp["Content-Disposition"] = f'attachment; filename="meals {date}.xlsx"'
+        return resp
     return render(request, "roster/meals.html", {"date": date, **data,
                                                   "prev": date - dt.timedelta(days=1),
                                                   "next": date + dt.timedelta(days=1)})
@@ -313,6 +324,36 @@ def line_add(request, pk):
         sort_order=order, target_hours=DEFAULT_TARGET_HOURS.get(section.level, 204))
     _log(request, "line_add", roster=roster, name=line.name, section=section.title)
     messages.success(request, f"Added {line.name} to {section.title}.")
+    return redirect("roster", pk=pk)
+
+
+@login_required
+@require_POST
+def roster_upload(request, pk):
+    from .excel_upload import UploadError, upload_roster
+    roster = _editable_roster(request, pk)
+    f = request.FILES.get("file")
+    if not f:
+        messages.error(request, "Choose an Excel file first.")
+        return redirect("roster", pk=pk)
+    if f.size > 25 * 1024 * 1024:
+        messages.error(request, "That file is larger than 25 MB.")
+        return redirect("roster", pk=pk)
+    try:
+        rep = upload_roster(roster, f, request.POST.get("sheet", ""), request.user)
+    except UploadError as e:
+        messages.error(request, str(e))
+        return redirect("roster", pk=pk)
+    _log(request, "excel_upload", roster=roster, sheet=rep["sheet"], people=rep["people"],
+         written=rep["written"], added=len(rep["added"]))
+    msg = (f"Uploaded sheet “{rep['sheet']}”: {rep['people']} people, {rep['written']} shifts written, "
+           f"{rep['cleared']} days cleared.")
+    if rep["added"]:
+        msg += f" Added to the roster: {', '.join(rep['added'])}."
+    if rep["skipped_codes"]:
+        msg += " Not shift codes, left as they were: " + ", ".join(
+            f"“{k}” ×{v}" for k, v in sorted(rep["skipped_codes"].items(), key=lambda x: -x[1])[:8]) + "."
+    messages.success(request, msg)
     return redirect("roster", pk=pk)
 
 

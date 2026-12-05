@@ -1,14 +1,8 @@
 {% extends "roster/base.html" %}
 {% block title %}Daily allocation {{ date|date:"d M" }}{% endblock %}
 {% block content %}
-<style>@media print { @page { size: A4 landscape; margin: 9mm; } }</style>
+<style>@media print { @page { size: A4 portrait; margin: 10mm; } }</style>
 <div class="alloc-print">
-<div class="print-only" style="margin-bottom:8px">
-  <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:4px">
-    <div><strong style="font-size:16px">{{ org.name }} — Nursing Department</strong><br>Daily Nursing Allocation</div>
-    <div style="text-align:right"><strong>{{ date|date:"l d F Y" }}</strong><br>Printed {% now "d M Y H:i" %}</div>
-  </div>
-</div>
 <div class="page-head no-print">
   <div>
     <h1>Daily nursing allocation</h1>
@@ -23,14 +17,14 @@
 </div>
 
 {% if not period %}<div class="alert">No roster period covers this date.</div>{% else %}
-<div class="grid-cards" style="margin-bottom:14px">
-  <div class="card"><div class="muted small">DAY SUPERVISOR</div><strong>{{ supervisors.day|join:", "|default:"—" }}</strong></div>
-  <div class="card"><div class="muted small">NIGHT SUPERVISOR</div><strong>{{ supervisors.night|join:", "|default:"—" }}</strong></div>
+<div class="grid-cards no-print" style="margin-bottom:14px">
+  <div class="card"><div class="muted small">Day supervisor</div><strong>{{ supervisors.day|join:", "|default:"—" }}</strong></div>
+  <div class="card"><div class="muted small">Night supervisor</div><strong>{{ supervisors.night|join:", "|default:"—" }}</strong></div>
   <div class="card kpi"><span class="l">Day: nurses / aids</span><span class="v">{{ totals.day.nurses }} / {{ totals.day.aids }}</span><span class="muted small">{{ totals.day.all }} total · excludes head nurses, interns</span></div>
   <div class="card kpi"><span class="l">Night: nurses / aids</span><span class="v">{{ totals.night.nurses }} / {{ totals.night.aids }}</span><span class="muted small">{{ totals.night.all }} total</span></div>
 </div>
 
-<div class="table-wrap">
+<div class="table-wrap no-print">
 <table class="alloc">
   <thead>
     <tr><th rowspan="2">Unit</th><th colspan="3">Day shift</th><th colspan="3">Night shift</th></tr>
@@ -64,8 +58,28 @@
 </table>
 </div>
 {% endif %}
-<div class="print-only" style="margin-top:18px;display:flex;justify-content:space-between;font-size:12px">
-  <span>Day supervisor: ____________________</span><span>Night supervisor: ____________________</span><span>Director of Nursing: ____________________</span>
-</div>
+{% for pg in pages %}
+<section class="print-only alloc-page">
+  <div class="ap-head">
+    <div><strong>{{ org.name }} · Nursing Department</strong><br>Daily nursing allocation · <strong>{{ pg.label }}</strong></div>
+    <div style="text-align:right"><strong>{{ date|date:"l j F Y" }}</strong><br>Supervisor: {{ pg.supervisors|join:", "|default:"—" }}</div>
+  </div>
+  <p class="ap-sum">Nurses {{ pg.totals.nurses }} · Nurse aids {{ pg.totals.aids }} · Total {{ pg.totals.all }} <span>(head nurses and interns not counted)</span></p>
+  <table class="ap">
+    <colgroup><col style="width:17%"><col style="width:9%"><col style="width:41%"><col style="width:33%"></colgroup>
+    <thead><tr><th>Unit</th><th>Count</th><th>Nurses</th><th>Nurse aids</th></tr></thead>
+    <tbody>
+    {% for unit, sh in pg.rows %}{% if sh.nurses.count or sh.aids.count %}
+      <tr>
+        <td class="u">{{ unit.name }}</td>
+        <td class="c">{% if sh.summary.HN %}HN {{ sh.summary.HN }}<br>{% endif %}{% if sh.summary.CN %}CN {{ sh.summary.CN }}<br>{% endif %}{% if sh.summary.SN %}N {{ sh.summary.SN }}<br>{% endif %}{% if sh.summary.INT %}Int {{ sh.summary.INT }}<br>{% endif %}{% if sh.summary.NA %}NA {{ sh.summary.NA }}{% endif %}</td>
+        {% for col in sh.cols %}<td>{% for p in col.plain %}{{ p.name }}{% if p.tag %} ({{ p.tag }}){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}{% for title, people in col.groups %}<div class="g"><em>{{ title }}:</em> {% for p in people %}{{ p.name }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endfor %}</td>{% endfor %}
+      </tr>
+    {% endif %}{% endfor %}
+    </tbody>
+  </table>
+  <div class="ap-sign"><span>{{ pg.label }} supervisor: ____________________</span><span>Director of Nursing: ____________________</span></div>
+</section>
+{% endfor %}
 </div>
 {% endblock %}

@@ -11,8 +11,10 @@
   </div>
 </div>
 
+{% if exec %}{% include "roster/_exec.html" %}{% endif %}
+
 {# ------------------------------------------------ KPIs for managers / supervisors #}
-{% if membership.role != "staff" %}
+{% if membership.role != "staff" and not exec %}
 <div class="grid-cards" style="margin-bottom:6px">
   {% if pending_leaves is not None %}
   <a class="card kpi {% if pending_leaves or pending_swaps %}warn{% endif %}" href="{% url 'approvals' %}" style="color:inherit;text-decoration:none">
@@ -82,7 +84,7 @@
     <tr><th></th>{% for d in days %}<th class="{% if d.weekend %}weekend{% endif %}">{{ d.date|date:"j" }}</th>{% endfor %}<th>Short</th></tr>
     {% for o in overview %}
       <tr><th class="rowh"><a href="{% url 'roster' o.roster.pk %}">{{ o.unit.name }}</a></th>
-        {% for c in o.strip %}<td class="{% if not o.has_rules %}na{% elif c.missing == 0 %}m0{% elif c.missing == 1 %}m1{% elif c.missing == 2 %}m2{% else %}m3{% endif %}" title="{{ c.date|date:'D d M' }}: {{ c.missing }} missing">{% if c.missing %}{{ c.missing }}{% endif %}</td>{% endfor %}
+        {% for c in o.strip %}<td class="{% if not o.has_rules %}na{% elif c.missing == 0 %}m0{% elif c.missing == 1 %}m1{% elif c.missing == 2 %}m2{% else %}m3{% endif %}" data-day="{{ c.date|date:'Y-m-d' }}" title="{{ c.date|date:'D d M' }}: {{ c.missing }} missing">{% if c.missing %}{{ c.missing }}{% endif %}</td>{% endfor %}
         <td class="na"><strong class="{% if o.short_shifts %}neg{% else %}pos{% endif %}">{% if o.has_rules %}{{ o.short_shifts }}{% else %}—{% endif %}</strong></td></tr>
     {% endfor %}
   </table>

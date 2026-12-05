@@ -25,6 +25,7 @@ urlpatterns = [
     path("roster/<int:pk>/export/", views.roster_export, name="roster_export"),
     path("roster/<int:pk>/<str:action>/", views.roster_action, name="roster_action"),
     path("roster/<int:pk>/lines/add", views.line_add, name="line_add"),
+    path("roster/<int:pk>/upload", views.roster_upload, name="roster_upload"),
     path("roster/<int:pk>/lines/<int:line_id>", views.line_update, name="line_update"),
     path("roster/<int:pk>/sections/add", views.section_add, name="section_add"),
     path("api/roster/<int:pk>/cells", views.api_cells, name="api_cells"),

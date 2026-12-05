@@ -1,6 +1,8 @@
 {% extends "roster/base.html" %}
 {% block title %}Meals {{ date|date:"d M" }}{% endblock %}
 {% block content %}
+<style>@media print { @page { size: A4 portrait; margin: 10mm; } }</style>
+<div class="print-only small">{{ org.name }} · Nursing Department · Meals list</div>
 <div class="page-head">
   <div>
     <h1>Meals list</h1>
@@ -10,7 +12,8 @@
     <a class="btn" href="?date={{ prev|date:'Y-m-d' }}">‹</a>
     <input type="date" name="date" value="{{ date|date:'Y-m-d' }}" onchange="this.form.submit()">
     <a class="btn" href="?date={{ next|date:'Y-m-d' }}">›</a>
-    <button class="btn" type="button" onclick="window.print()">Print</button>
+    <a class="btn" href="?date={{ date|date:'Y-m-d' }}&export=xlsx">{% include "roster/_icon.html" with name="download" %} Excel</a>
+    <button class="btn" type="button" onclick="window.print()" title="In the print window, choose “Save as PDF”">{% include "roster/_icon.html" with name="printer" %} PDF / Print</button>
   </form>
 </div>
 {% if not period %}<div class="alert">No roster period covers this date.</div>{% else %}

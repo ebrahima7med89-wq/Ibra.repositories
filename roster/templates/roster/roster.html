@@ -3,6 +3,8 @@
 {% block title %}{{ roster.unit.name }} roster{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block content %}
+<style>@media print { @page { size: A4 landscape; margin: 8mm; } }</style>
+<div class="print-only small">{{ org.name }} · Nursing Department · {{ roster.unit.name }} schedule</div>
 <div class="page-head">
   <div>
     <div class="muted small no-print"><a href="{% url 'dashboard' %}">Rosters</a> ›</div>
@@ -43,6 +45,7 @@
   {% if r.shortfalls %}<ul class="small" style="margin:6px 0">{% for s in r.shortfalls %}<li>{{ s.date }} {{ s.shift }} — {{ s.role }}: {{ s.count }} of {{ s.min }}</li>{% endfor %}</ul>{% endif %}
   {% if r.hours %}<details><summary class="small">{{ r.hours|length }} people are more than the allowed distance from their target hours</summary>
     <ul class="small">{% for h in r.hours %}<li>{{ h.name }}: {{ h.hours }} h of {{ h.target }} ({% if h.diff > 0 %}+{% endif %}{{ h.diff }})</li>{% endfor %}</ul></details>{% endif %}
+  {% if r.extra_days %}<details open><summary class="small">To cover every duty, {{ r.extra_days|length }} time{{ r.extra_days|length|pluralize }} someone works one day more than the “max days in a row” rule</summary><ul class="small">{% for x in r.extra_days %}<li>{{ x }}</li>{% endfor %}</ul></details>{% endif %}
   {% if r.notes %}<details><summary class="small">Rule conflicts in locked cells</summary><ul class="small">{% for n in r.notes %}<li>{{ n }}</li>{% endfor %}</ul></details>{% endif %}
   {% endif %}
   <p class="muted small" style="margin:6px 0 0">Review and adjust by hand — anything you type becomes locked. Run again any time.</p>
@@ -80,20 +83,20 @@
       <th class="sticky c-id" rowspan="2">ID</th>
       {% for d in days %}<th class="{% if d.weekend %}weekend{% endif %}">{{ d.date|date:"j" }}</th>{% endfor %}
       <th class="stat" title="Shifts worked (DN = 2)">Shifts</th>
-      <th class="stat" title="Hours credited (shifts + PH/AL)">Hours</th>
-      <th class="stat" title="Hours above (+) or below (−) target">± Hrs</th>
-      <th class="stat" title="Balance in 12-hour shifts (overtime if positive)">± Shifts</th>
-      <th class="stat">D</th><th class="stat">N</th><th class="stat">DN</th><th class="stat">PH</th><th class="stat">AL</th>
-      {% if editable %}<th class="stat no-print"></th>{% endif %}
+      <th class="stat xp" title="Hours credited (shifts + PH/AL)">Hours</th>
+      <th class="stat xp" title="Hours above (+) or below (−) target">± Hrs</th>
+      <th class="stat xp" title="Balance in 12-hour shifts (overtime if positive)">± Shifts</th>
+      <th class="stat xp">D</th><th class="stat xp">N</th><th class="stat xp">DN</th><th class="stat xp">PH</th><th class="stat xp">AL</th>
+      {% if editable %}<th class="stat xp"></th>{% endif %}
     </tr>
     <tr class="dow">
       {% for d in days %}<th class="{% if d.weekend %}weekend{% endif %}">{{ d.date|date:"D"|slice:":2" }}</th>{% endfor %}
-      <th colspan="{% if editable %}10{% else %}9{% endif %}"></th>
+      <th></th><th class="xp" colspan="{% if editable %}9{% else %}8{% endif %}"></th>
     </tr>
   </thead>
   {% for s in sections %}
   <tbody data-section="{{ s.section.id }}">
-    <tr class="section"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">{{ s.section.title }}{% with lv=s.section.get_level_display %}{% if lv|lower not in s.section.title|lower %} <span class="muted" style="font-weight:400">· {{ lv }}</span>{% endif %}{% endwith %}</th><th colspan="{{ days|length|add:10 }}" style="text-align:left"></th></tr>
+    <tr class="section"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">{{ s.section.title }}{% with lv=s.section.get_level_display %}{% if lv|lower not in s.section.title|lower %} <span class="muted" style="font-weight:400">· {{ lv }}</span>{% endif %}{% endwith %}</th><th colspan="{{ days|length|add:1 }}"></th><th class="xp" colspan="{% if editable %}9{% else %}8{% endif %}"></th></tr>
     {% for l in s.lines %}
     <tr data-line="{{ l.id }}" class="{% if l.mine %}mine{% endif %}" data-target="{{ l.line.target_hours }}">
       <td class="sticky c-no">{{ forloop.counter }}</td>
@@ -101,25 +104,25 @@
       <td class="sticky c-id">{{ l.staff_no|default_if_none:"" }}</td>
       {% for d, code, lk in l.row %}<td class="cell{% if d.weekend %} weekend{% endif %}{% if lk %} lk{% endif %}" data-date="{{ d.iso }}">{{ code }}</td>{% endfor %}
       <td class="stat" data-k="shifts">{{ l.stats.shifts|floatformat:"-1" }}</td>
-      <td class="stat" data-k="hours">{{ l.stats.hours|floatformat:"-1" }}</td>
-      <td class="stat" data-k="balance">{{ l.stats.balance|floatformat:"-1" }}</td>
-      <td class="stat" data-k="balance_shifts">{{ l.stats.balance_shifts|floatformat:"-2" }}</td>
-      <td class="stat" data-c="D">{{ l.stats.counts.D|default:"" }}</td>
-      <td class="stat" data-c="N">{{ l.stats.counts.N|default:"" }}</td>
-      <td class="stat" data-c="DN">{{ l.stats.counts.DN|default:"" }}</td>
-      <td class="stat" data-c="PH">{{ l.stats.counts.PH|default:"" }}</td>
-      <td class="stat" data-c="AL">{{ l.stats.counts.AL|default:"" }}</td>
-      {% if editable %}<td class="stat no-print"><button class="row-menu" title="Row options" data-line="{{ l.id }}" data-name="{{ l.name }}" data-section="{{ s.section.id }}" data-target="{{ l.line.target_hours }}">⋯</button></td>{% endif %}
+      <td class="stat xp" data-k="hours">{{ l.stats.hours|floatformat:"-1" }}</td>
+      <td class="stat xp" data-k="balance">{{ l.stats.balance|floatformat:"-1" }}</td>
+      <td class="stat xp" data-k="balance_shifts">{{ l.stats.balance_shifts|floatformat:"-2" }}</td>
+      <td class="stat xp" data-c="D">{{ l.stats.counts.D|default:"" }}</td>
+      <td class="stat xp" data-c="N">{{ l.stats.counts.N|default:"" }}</td>
+      <td class="stat xp" data-c="DN">{{ l.stats.counts.DN|default:"" }}</td>
+      <td class="stat xp" data-c="PH">{{ l.stats.counts.PH|default:"" }}</td>
+      <td class="stat xp" data-c="AL">{{ l.stats.counts.AL|default:"" }}</td>
+      {% if editable %}<td class="stat xp"><button class="row-menu" title="Row options" data-line="{{ l.id }}" data-name="{{ l.name }}" data-section="{{ s.section.id }}" data-target="{{ l.line.target_hours }}">⋯</button></td>{% endif %}
     </tr>
     {% endfor %}
     {% if not own_only and s.lines|length > 1 %}
-    <tr class="total day"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">Total day</th>{% for d, dt, nt in s.totals %}<td class="{% if d.weekend %}weekend{% endif %}" data-date="{{ d.iso }}">{{ dt|default:"" }}</td>{% endfor %}<td colspan="{% if editable %}10{% else %}9{% endif %}"></td></tr>
-    <tr class="total night"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">Total night</th>{% for d, dt, nt in s.totals %}<td class="{% if d.weekend %}weekend{% endif %}" data-date="{{ d.iso }}">{{ nt|default:"" }}</td>{% endfor %}<td colspan="{% if editable %}10{% else %}9{% endif %}"></td></tr>
+    <tr class="total day{% if not s.has_day %} empty{% endif %}"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">Total day</th>{% for d, dt, nt in s.totals %}<td class="{% if d.weekend %}weekend{% endif %}" data-date="{{ d.iso }}">{{ dt|default:"" }}</td>{% endfor %}<td></td><td class="xp" colspan="{% if editable %}9{% else %}8{% endif %}"></td></tr>
+    <tr class="total night{% if not s.has_night %} empty{% endif %}"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2">Total night</th>{% for d, dt, nt in s.totals %}<td class="{% if d.weekend %}weekend{% endif %}" data-date="{{ d.iso }}">{{ nt|default:"" }}</td>{% endfor %}<td></td><td class="xp" colspan="{% if editable %}9{% else %}8{% endif %}"></td></tr>
     {% endif %}
   </tbody>
   {% endfor %}
   {% if coverage and coverage.has_rules %}
-  <tfoot>
+  <tfoot class="no-print">
     <tr class="covrow"><th class="sticky c-no"></th><th class="sticky c-name" colspan="2" style="text-align:right;padding-right:8px;font-weight:500;font-size:12px">Coverage vs minimum</th>
       {% for c in coverage.strip %}<td class="{% if c.issues %}short{% else %}ok{% endif %}" title="{% if c.issues %}{{ c.issues|join:' · ' }}{% else %}All minimums met{% endif %}">{% if c.issues %}{{ c.issues|length }}{% else %}✓{% endif %}</td>{% endfor %}
       <td colspan="{% if editable %}10{% else %}9{% endif %}" class="small muted" style="text-align:left;padding-left:6px">{% if coverage.shortfalls %}{{ coverage.shortfalls|length }} gaps — hover for detail{% else %}all met{% endif %}</td></tr>
@@ -127,21 +130,38 @@
   {% endif %}
 </table>
 </div>
+<div class="print-only"><div style="margin-top:14px;display:flex;justify-content:space-between;font-size:11px">
+  <span>Head Nurse sign: ____________________</span><span>Director of Nursing sign: ____________________</span>
+</div></div>
 
 {% if editable %}
 <div class="toolbar no-print" style="margin-top:12px">
   <button class="btn" onclick="document.getElementById('dlg-add').showModal()">+ Add person</button>
   <button class="btn" onclick="document.getElementById('dlg-section').showModal()">+ Add section</button>
+  <button class="btn" onclick="document.getElementById('dlg-upload').showModal()">{% include "roster/_icon.html" with name="upload" %} Upload Excel</button>
 </div>
 
+<dialog id="dlg-upload">
+  <form method="post" action="{% url 'roster_upload' roster.pk %}" enctype="multipart/form-data"
+        onsubmit="return confirm('Replace the shifts of everyone in the file with what the file says? Days left empty in the file are cleared.')">{% csrf_token %}
+    <h3>Upload {{ roster.unit.name }} schedule from Excel</h3>
+    <p class="muted small">Any layout works. The app finds each employee ID, reads the dates above it ({{ period.start_date|date:"j M" }} – {{ period.end_date|date:"j M" }}) and copies that person's codes here. People not on this roster yet are added. Empty days in the file are cleared.</p>
+    <div class="form-row"><label for="up-file">Excel file (.xlsx)</label><input type="file" name="file" id="up-file" accept=".xlsx,.xlsm" required></div>
+    <div class="form-row"><label for="up-sheet">Sheet name (only if the file has several sheets and none is called “{{ roster.unit.code }}”)</label><input type="text" name="sheet" id="up-sheet"></div>
+    <div class="toolbar"><button class="btn primary">Upload</button><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
+  </form>
+</dialog>
+
 <dialog id="dlg-gen">
-  <form method="post" action="{% url 'roster_generate' roster.pk %}" onsubmit="this.querySelector('button.primary').disabled=true;this.querySelector('button.primary').textContent='Working… (up to 30 s)'">{% csrf_token %}
+  <form method="post" action="{% url 'roster_generate' roster.pk %}" onsubmit="this.querySelector('button.primary').disabled=true;this.querySelector('button.primary').textContent='Working… keep this page open'">{% csrf_token %}
     <h3>Auto-schedule {{ roster.unit.name }}</h3>
     <p class="muted small">Builds shifts from the unit's <a href="{% url 'roster_rules' roster.pk %}">coverage and scheduling rules</a>, approved leave, and last month's final days.</p>
     <label class="form-row" style="flex-direction:row;gap:8px;align-items:flex-start"><input type="radio" name="mode" value="fill" checked>
       <span><strong>Fill empty cells</strong><br><span class="muted small">Keeps every shift already in the roster.</span></span></label>
     <label class="form-row" style="flex-direction:row;gap:8px;align-items:flex-start"><input type="radio" name="mode" value="rebuild">
       <span><strong>Rebuild</strong><br><span class="muted small">Keeps only locked cells (● hand-typed, approved requests) and approved leave. Re-plans everything else.</span></span></label>
+    <div class="form-row" style="margin-top:6px"><label>How long to search</label>
+      <select name="depth"><option value="thorough" selected>Thorough — until the best plan is proven, up to 4 min (recommended)</option><option value="quick">Quick — about 25 s</option></select></div>
     <div class="toolbar"><button class="btn primary">Generate</button><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
   </form>
 </dialog>

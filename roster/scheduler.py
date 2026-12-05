@@ -35,6 +35,8 @@ from .models import (
 from .services import code_map
 
 COVERAGE_PENALTY = 1000
+# one extra day beyond "max days in a row": cheaper than a missing person, dearer than any comfort goal
+EXTRA_DAY_PENALTY = 400
 
 
 class Var:
@@ -145,6 +147,7 @@ def generate(roster, mode="fill", time_limit=20, user=None, dry_run=False):
         model.Add(sum(expr_terms) <= bound)
 
     costs = []
+    extra_days = []
     kw, kn = rules.max_consecutive_work_days, rules.max_consecutive_nights
     for l in lines:
         for i in range(-1, n - 1):
@@ -157,7 +160,17 @@ def generate(roster, mode="fill", time_limit=20, user=None, dry_run=False):
         for i in range(-kw, n - kw):
             window = [V[(l.id, j)].work for j in range(i, i + kw + 1)]
             if any(V[(l.id, j)].fixed is None for j in range(max(i, 0), i + kw + 1)):
-                add_le(window, kw, "")
+                if all(isinstance(t, int) for t in window):
+                    add_le(window, kw, "")
+                else:  # may go one day over, only to cover a duty
+                    extra = model.NewBoolVar(f"extra{l.id}_{i}")
+                    model.Add(sum(window) <= kw + extra)
+                    costs.append(EXTRA_DAY_PENALTY * extra)
+                    extra_days.append((l, i + kw, extra))
+        for i in range(-kw - 1, n - kw - 1):  # never two days over
+            window = [V[(l.id, j)].work for j in range(i, i + kw + 2)]
+            if any(V[(l.id, j)].fixed is None for j in range(max(i, 0), i + kw + 2)):
+                add_le(window, kw + 1, "")
         for i in range(-kn, n - kn):
             window = [V[(l.id, j)].night for j in range(i, i + kn + 1)]
             if any(V[(l.id, j)].fixed is None for j in range(max(i, 0), i + kn + 1)):
@@ -251,6 +264,8 @@ def generate(roster, mode="fill", time_limit=20, user=None, dry_run=False):
             report["shortfalls"].append({"date": days[i], "role": CoverageRole(role).label, "shift": shift,
                                          "min": m, "count": m - s, "missing": s})
     report["shortfalls"].sort(key=lambda s: (s["date"], s["shift"]))
+    report["extra_days"] = sorted({f"{l.name}: {kw + 1} days in a row up to {days[end]:%a %d %b}"
+                                   for l, end, e in extra_days if solver.Value(e) and 0 <= end < n})
     tol = rules.target_tolerance_hours
     for l in lines:
         h = solver.Value(hours_expr[l.id]) if not isinstance(hours_expr[l.id], int) else hours_expr[l.id]

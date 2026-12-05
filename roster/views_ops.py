@@ -59,6 +59,11 @@ def home(request):
         ctx["pending_swaps"] = SwapRequest.objects.filter(org=request.org, roster__unit__in=dec_units,
                                                           status=SwapStatus.AWAITING_APPROVAL).count()
     if m.role in (Role.ADMIN, Role.DON) and period:
+        from .dashboard import executive
+        sel = _date(request, period) if request.GET.get("date") else today
+        ctx["exec"] = executive(request.org, period, sel, units)
+        ctx["exec_date"] = sel
+        ctx["periods"] = Period.objects.filter(org=request.org)
         ctx["to_approve"] = UnitRoster.objects.filter(period=period, status=RosterStatus.SUBMITTED).select_related("unit")
         ctx["roster_status"] = {s: UnitRoster.objects.filter(period=period, status=s).count()
                                 for s in RosterStatus.values}
@@ -82,7 +87,9 @@ def roster_generate(request, pk):
     if not perms.can_run_scheduler(m, roster):
         raise PermissionDenied("This roster is locked or you may not edit it.")
     mode = "rebuild" if request.POST.get("mode") == "rebuild" else "fill"
-    report = generate(roster, mode=mode, time_limit=settings.SCHEDULER_TIME_LIMIT, user=request.user)
+    thorough = request.POST.get("depth") == "thorough"
+    limit = settings.SCHEDULER_THOROUGH_LIMIT if thorough else settings.SCHEDULER_TIME_LIMIT
+    report = generate(roster, mode=mode, time_limit=limit, user=request.user)
     request.session[f"sched_{roster.pk}"] = {
         **{k: v for k, v in report.items() if k not in ("shortfalls", "hours")},
         "shortfalls": [{**s, "date": s["date"].strftime("%a %d %b")} for s in report["shortfalls"][:40]],

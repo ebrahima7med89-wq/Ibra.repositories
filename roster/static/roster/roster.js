@@ -220,6 +220,8 @@
       const nightCell = body.querySelector(`tr.total.night td[data-date="${date}"]`);
       if (dayCell) dayCell.textContent = d || "";
       if (nightCell) nightCell.textContent = n || "";
+      body.querySelectorAll("tr.total").forEach(tr =>  // an all-empty totals row is left out of the print
+        tr.classList.toggle("empty", !Array.from(tr.querySelectorAll("td[data-date]")).some(td => td.textContent.trim())));
     });
   }
 
