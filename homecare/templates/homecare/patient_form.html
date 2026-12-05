@@ -1,0 +1,16 @@
+{% extends "roster/base.html" %}
+{% block title %}{% if p.pk %}Edit {{ p.name }}{% else %}New patient{% endif %}{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <a class="small" href="{% if p.pk %}{% url 'care_patient' p.pk %}{% else %}{% url 'care_patients' %}{% endif %}">← Back</a>
+  <h1>{% if p.pk %}Edit {{ p.name }}{% else %}New patient{% endif %}</h1></div></div>
+<form method="post" class="card care-form">{% csrf_token %}
+  {% include "homecare/_fields.html" with form=form %}
+  <h3>Medicines</h3>
+  {{ meds.management_form }}
+  {% for f in meds %}<div class="care-medrow">{{ f.id }}{% for field in f.visible_fields %}<label>{{ field.label }}{{ field }}</label>{% endfor %}{{ f.errors }}</div>{% endfor %}
+  <p class="muted small">Save to get more empty medicine rows. Untick "Active" to stop a medicine; its history stays.</p>
+  <button class="btn primary care-big">Save patient</button>
+</form>
+{% endblock %}

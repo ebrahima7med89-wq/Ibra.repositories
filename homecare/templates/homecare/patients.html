@@ -1,0 +1,25 @@
+{% extends "roster/base.html" %}
+{% block title %}Patients{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block content %}
+<div id="offline-banner" class="alert care-queue" hidden></div>
+<div class="page-head">
+  <div><h1>Patients</h1><p class="muted">{% if is_manager %}Everyone under care{% else %}Patients assigned to you{% endif %}</p></div>
+  <div class="toolbar">
+    <a class="btn small" href="?all={% if show_all %}0{% else %}1{% endif %}">{% if show_all %}Active only{% else %}Show discharged{% endif %}</a>
+    {% if is_manager %}<a class="btn primary" href="{% url 'care_patient_new' %}">Add patient</a>{% endif %}
+  </div>
+</div>
+<div class="care-list">
+{% for p in patients %}
+  <a class="card care-row" href="{% url 'care_patient' p.pk %}">
+    <div><strong>{{ p.name }}</strong>{% if p.name_ar %} <span class="muted" dir="rtl">{{ p.name_ar }}</span>{% endif %}
+      <div class="muted small">{{ p.diagnosis|truncatechars:70|default:"No diagnosis recorded" }}</div></div>
+    <div class="muted small care-last">{% with last=p.visits.all|first %}{% if last %}Last visit {{ last.started_at|timesince }} ago{% else %}No visits yet{% endif %}{% endwith %}
+      {% if not p.active %}<span class="pill draft">Discharged</span>{% endif %}</div>
+  </a>
+{% empty %}
+  <div class="card muted">{% if is_manager %}No patients yet. Add the first one.{% else %}No patients are assigned to you yet. Ask the nursing office.{% endif %}</div>
+{% endfor %}
+</div>
+{% endblock %}

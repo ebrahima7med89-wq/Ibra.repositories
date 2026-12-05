@@ -1,0 +1,31 @@
+{% extends "roster/base.html" %}
+{% block title %}Visit · {{ p.name }}{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block content %}
+<div class="page-head" data-clear-draft="{% url 'care_visit_new' p.pk %}"><div><a class="small" href="{% url 'care_patient' p.pk %}">← {{ p.name }}</a>
+  <h1>Visit {{ v.started_at|date:"D j M, H:i" }}</h1>
+  <p class="muted">{{ v.get_setting_display }} · {% if v.nurse %}{{ v.nurse.get_full_name|default:v.nurse.username }}{% endif %}</p></div></div>
+{% if v.flags %}<div class="alert">Check: {{ v.flags|join:", " }}</div>{% endif %}
+<div class="care-cols">
+  <section class="card"><h3>Vital signs</h3>
+    <dl class="care-dl">
+      <dt>BP</dt><dd>{% if v.bp_systolic %}{{ v.bp_systolic }}/{{ v.bp_diastolic }}{% else %}—{% endif %}</dd>
+      <dt>Pulse</dt><dd>{{ v.pulse|default:"—" }}</dd><dt>Temp</dt><dd>{{ v.temperature|default:"—" }}</dd>
+      <dt>SpO₂</dt><dd>{% if v.spo2 %}{{ v.spo2 }}%{% else %}—{% endif %}</dd><dt>Resp. rate</dt><dd>{{ v.resp_rate|default:"—" }}</dd>
+      <dt>Glucose</dt><dd>{{ v.glucose|default:"—" }}</dd><dt>Pain</dt><dd>{% if v.pain is not None %}{{ v.pain }}/10{% else %}—{% endif %}</dd>
+    </dl>
+    {% if v.jobs.all %}<h3>Job orders done</h3>{% for j in v.jobs.all %}<div>{{ j.procedure.name }}</div>{% endfor %}<br>{% endif %}
+    <h3>Medicines</h3>
+    {% for d in v.doses.all %}<div>{{ d.medication.name }}: <strong>{{ d.get_status_display }}</strong></div>{% empty %}<p class="muted">None this visit.</p>{% endfor %}
+  </section>
+  <section class="card"><h3>Care given</h3><p>{{ v.care_given|linebreaksbr|default:"—" }}</p>
+    <h3>Clinical notes</h3><p>{{ v.observations|linebreaksbr|default:"—" }}</p></section>
+</div>
+<h2>Note for the family</h2>
+<div class="card">
+  <pre class="care-msg" dir="auto">{{ message }}</pre>
+  {% if wa %}<a class="btn primary care-big" href="{{ wa }}" target="_blank" rel="noopener">Send on WhatsApp</a>
+  {% elif not p.family_updates_consent %}<p class="muted">The family hasn't consented to visit notes, so there's no send button.</p>
+  {% else %}<p class="muted">Add the family's WhatsApp number to the patient file to send this.</p>{% endif %}
+</div>
+{% endblock %}

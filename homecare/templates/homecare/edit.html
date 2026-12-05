@@ -1,0 +1,8 @@
+{% extends "roster/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="small" href="{% url back %}">← Back</a><h1>{{ title }}</h1></div></div>
+<form method="post" class="card care-form">{% csrf_token %}{% include "homecare/_fields.html" with form=form %}
+  <button class="btn primary care-big">Save</button></form>
+{% endblock %}

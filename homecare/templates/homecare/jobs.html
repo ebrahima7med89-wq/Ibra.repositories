@@ -1,0 +1,21 @@
+{% extends "roster/base.html" %}
+{% block title %}Job orders{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block content %}
+<div id="offline-banner" class="alert care-queue" hidden></div>
+<div class="page-head"><div><h1>Job orders</h1><p class="muted">{% if is_manager %}All open jobs{% else %}Your open jobs{% endif %}. Tick them off inside the visit.</p></div></div>
+<div class="care-list">
+{% for j in jobs %}
+  <div class="card">
+    <div class="care-row">
+      <div><strong>{{ j.procedure.name }}</strong> · <a href="{% url 'care_patient' j.patient_id %}">{{ j.patient.name }}</a>
+        {% if j.notes %}<div class="small">{{ j.notes }}</div>{% endif %}</div>
+      <div class="small">{% if j.due_date < today %}<span class="pill care-flag">Overdue {{ j.due_date|date:"j M" }}</span>{% elif j.due_date == today %}<span class="pill submitted">Today</span>{% else %}{{ j.due_date|date:"D j M" }}{% endif %}
+        <div class="muted">{% if j.nurse %}{{ j.nurse.get_full_name|default:j.nurse.username }}{% else %}Any nurse{% endif %}</div></div>
+    </div>
+    {% include "homecare/_job_steps.html" with proc=j.procedure %}
+    <a class="btn small" href="{% url 'care_visit_new' j.patient_id %}">Start visit</a>
+  </div>
+{% empty %}<div class="card muted">No open job orders.</div>{% endfor %}
+</div>
+{% endblock %}

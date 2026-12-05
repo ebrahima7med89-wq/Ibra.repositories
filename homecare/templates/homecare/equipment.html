@@ -1,0 +1,16 @@
+{% extends "roster/base.html" %}
+{% block title %}Equipment{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Medical equipment</h1><p class="muted">Where each device is right now</p></div>
+  <a class="btn primary" href="{% url 'care_equipment_new' %}">Add equipment</a></div>
+<table class="list">
+  <thead><tr><th>Item</th><th>Status</th><th>Where</th><th></th></tr></thead>
+  <tbody>{% for e in items %}<tr>
+    <td>{{ e.name }} <span class="muted small">{{ e.serial_no }}</span>{% if e.notes %}<div class="muted small">{{ e.notes }}</div>{% endif %}</td>
+    <td><span class="pill {% if e.status == 'available' %}approved{% elif e.status == 'maintenance' %}submitted{% else %}draft{% endif %}">{{ e.get_status_display }}</span></td>
+    <td>{% if e.patient %}<a href="{% url 'care_patient' e.patient_id %}">{{ e.patient.name }}</a>{% if e.since %} <span class="muted small">since {{ e.since|date:"j M" }}</span>{% endif %}{% else %}—{% endif %}</td>
+    <td><a class="btn small" href="{% url 'care_equipment_edit' e.pk %}">Edit</a></td>
+  </tr>{% empty %}<tr><td colspan="4" class="muted">No equipment yet.</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}

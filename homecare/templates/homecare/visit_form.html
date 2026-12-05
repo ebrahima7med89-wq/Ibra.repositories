@@ -1,0 +1,42 @@
+{% extends "roster/base.html" %}
+{% block title %}Visit · {{ p.name }}{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block content %}
+<div id="offline-banner" class="alert care-queue" hidden></div>
+<div class="page-head"><div><a class="small" href="{% url 'care_patient' p.pk %}">← {{ p.name }}</a><h1>New visit</h1></div></div>
+{% if p.allergies %}<div class="alert"><strong>Allergies:</strong> {{ p.allergies }}</div>{% endif %}
+<form method="post" id="visit-form" class="care-form">{% csrf_token %}
+  {{ form.non_field_errors }}{{ form.client_uuid }}{{ form.client_uuid.errors }}
+  <section class="card">
+    {% include "homecare/_field.html" with f=form.setting %}
+    {% include "homecare/_field.html" with f=form.started_at %}
+  </section>
+  <section class="card">
+    <h3>Vital signs</h3>
+    <div class="care-grid2">
+      {% include "homecare/_field.html" with f=form.bp_systolic %}{% include "homecare/_field.html" with f=form.bp_diastolic %}
+      {% include "homecare/_field.html" with f=form.pulse %}{% include "homecare/_field.html" with f=form.temperature %}
+      {% include "homecare/_field.html" with f=form.spo2 %}{% include "homecare/_field.html" with f=form.resp_rate %}
+      {% include "homecare/_field.html" with f=form.glucose %}{% include "homecare/_field.html" with f=form.pain %}
+    </div>
+  </section>
+  {% if jobs %}<section class="card">
+    <h3>Job orders done this visit</h3>
+    {% for j in jobs %}<label class="care-check"><input type="checkbox" name="job_{{ j.pk }}" value="1"> <span><strong>{{ j.procedure.name }}</strong>{% if j.notes %} · {{ j.notes }}{% endif %}
+      <span class="muted small">due {{ j.due_date|date:"j M" }}</span></span></label>
+      {% include "homecare/_job_steps.html" with proc=j.procedure %}{% endfor %}
+  </section>{% endif %}
+  {% if meds %}<section class="card">
+    <h3>Medicines this visit</h3>
+    {% for m in meds %}<div class="form-row care-field"><label for="dose_{{ m.pk }}">{{ m.name }} <span class="muted small">{{ m.dose }} {{ m.route }} {{ m.frequency }}</span></label>
+      <select name="dose_{{ m.pk }}" id="dose_{{ m.pk }}"><option value="">Not due</option>{% for val, lab in statuses %}<option value="{{ val }}">{{ lab }}</option>{% endfor %}</select></div>{% endfor %}
+  </section>{% endif %}
+  <section class="card">
+    {% include "homecare/_field.html" with f=form.care_given %}
+    {% include "homecare/_field.html" with f=form.observations %}
+    {% include "homecare/_field.html" with f=form.family_note %}
+  </section>
+  <p class="muted small">Your typing is kept on this phone until the visit is saved. With no signal, the visit waits on the phone and sends itself when signal returns.</p>
+  <button class="btn primary care-big care-save">Save visit</button>
+</form>
+{% endblock %}

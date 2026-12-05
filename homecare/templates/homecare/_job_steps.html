@@ -1,0 +1,4 @@
+{% if proc.step_list or proc.supplies %}<details class="care-steps"><summary>Steps and supplies</summary>
+  {% if proc.step_list %}<ol>{% for s in proc.step_list %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
+  {% if proc.supplies %}<div class="small"><strong>Bring:</strong> {{ proc.supplies|linebreaksbr }}</div>{% endif %}
+</details>{% endif %}
