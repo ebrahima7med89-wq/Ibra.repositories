@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "roster",
     "homecare",
+    "api",
 ]
 
 MIDDLEWARE = [
@@ -141,3 +142,39 @@ SCHEDULER_WORKERS = int(os.environ.get("SCHEDULER_WORKERS", "8"))
 SCHEDULER_TIME_LIMIT = int(os.environ.get("SCHEDULER_TIME_LIMIT", "25"))
 # "Thorough" runs until the plan is proven best, or this many seconds (web requests on small hosts end near 5 min)
 SCHEDULER_THOROUGH_LIMIT = int(os.environ.get("SCHEDULER_THOROUGH_LIMIT", "240"))
+
+
+def env_list(name, default=""):
+    return [x.strip() for x in os.environ.get(name, default).split(",") if x.strip()]
+
+
+# Website + nurse app API (api/). Sites allowed to call the public API, e.g. https://vipcare.example
+API_ALLOWED_ORIGINS = env_list("API_ALLOWED_ORIGINS")
+SITE_ORG_SLUG = os.environ.get("SITE_ORG_SLUG", "")  # organization that receives website bookings
+
+# New-booking alerts. Email needs EMAIL_HOST etc.; with none set, emails are printed to the server log.
+BOOKING_EMAIL_TO = env_list("BOOKING_EMAIL_TO")
+EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend"
+                               if os.environ.get("EMAIL_HOST") else "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "VIP Care <no-reply@localhost>")
+# WhatsApp Cloud API (Meta). The template must be approved in WhatsApp Manager first.
+WHATSAPP_TOKEN = os.environ.get("WHATSAPP_TOKEN", "")
+WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
+BOOKING_WHATSAPP_TO = os.environ.get("BOOKING_WHATSAPP_TO", "")  # the team's number, e.g. 201001234567
+WHATSAPP_TEMPLATE = os.environ.get("WHATSAPP_TEMPLATE", "new_booking")
+WHATSAPP_TEMPLATE_LANG = os.environ.get("WHATSAPP_TEMPLATE_LANG", "en")
+WHATSAPP_API_VERSION = os.environ.get("WHATSAPP_API_VERSION", "v21.0")
+
+# Paymob (Egypt) online payments. Keys from the Paymob dashboard; test keys work the same way.
+PAYMOB_SECRET_KEY = os.environ.get("PAYMOB_SECRET_KEY", "")
+PAYMOB_PUBLIC_KEY = os.environ.get("PAYMOB_PUBLIC_KEY", "")
+PAYMOB_HMAC_SECRET = os.environ.get("PAYMOB_HMAC_SECRET", "")
+PAYMOB_INTEGRATION_IDS = [int(x) if x.isdigit() else x for x in env_list("PAYMOB_INTEGRATION_IDS")]
+PAYMOB_INTENTION_URL = os.environ.get("PAYMOB_INTENTION_URL", "https://accept.paymob.com/v1/intention/")
+PAYMOB_CHECKOUT_URL = os.environ.get("PAYMOB_CHECKOUT_URL", "https://eg.checkout.paymob.com/")
+PAYMOB_RETURN_URL = os.environ.get("PAYMOB_RETURN_URL", "")  # where families land after paying, e.g. the website
