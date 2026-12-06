@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import permissions as perms
@@ -20,6 +21,13 @@ def _m(request):
     if request.membership is None:
         raise PermissionDenied("Your account is not linked to a hospital yet.")
     return request.membership
+
+
+def _back(request):
+    """Return to the page the form came from, but never to another website."""
+    nxt = request.POST.get("next", "")
+    ok = url_has_allowed_host_and_scheme(nxt, {request.get_host()}, request.is_secure())
+    return redirect(nxt if ok else "my_requests")
 
 
 def _parse_date(s):
@@ -107,7 +115,7 @@ def leave_cancel(request, pk):
         messages.success(request, "Request cancelled.")
     except wf.WorkflowError as e:
         messages.error(request, str(e))
-    return redirect(request.POST.get("next") or "my_requests")
+    return _back(request)
 
 
 @login_required
@@ -144,7 +152,7 @@ def swap_answer(request, pk):
         messages.success(request, "Answer sent.")
     except wf.WorkflowError as e:
         messages.error(request, str(e))
-    return redirect(request.POST.get("next") or "my_requests")
+    return _back(request)
 
 
 @login_required
@@ -159,7 +167,7 @@ def swap_cancel(request, pk):
         messages.success(request, "Swap cancelled.")
     except wf.WorkflowError as e:
         messages.error(request, str(e))
-    return redirect(request.POST.get("next") or "my_requests")
+    return _back(request)
 
 
 @login_required

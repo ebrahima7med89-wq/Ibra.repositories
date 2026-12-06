@@ -19,6 +19,7 @@ cd nurse-roster
 python -m venv .venv
 # Windows:  .venv\Scripts\activate        macOS/Linux:  source .venv/bin/activate
 pip install -r requirements.txt
+python -c "open('.env','w').write('DEBUG=true\n')"   # test mode, on your own computer only
 python manage.py migrate
 python manage.py import_workbook "Nursing Schedule.xlsx" --org "Your Hospital Name"
 python manage.py create_demo_users          # one login per role, password ChangeMe!2026

@@ -8,3 +8,4 @@ staticfiles/
 *.xlsm
 *.zip
 .venv/
+.cache/

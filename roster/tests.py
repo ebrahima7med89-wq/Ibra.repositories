@@ -269,6 +269,14 @@ class SwapWorkflowTests(FutureTestCase):
         self.assertEqual(Assignment.objects.get(line=self.l_sn, date=self.d1).code, "N")
         self.assertEqual(Assignment.objects.get(line=self.l_sn2, date=self.d1).code, "D")
 
+    def test_back_link_never_leaves_the_site(self):
+        self.client.force_login(self.u_staff)
+        self.client.post(reverse("swap_create"), {"roster": self.roster.pk, "partner": self.emp_sn2.pk,
+                                                  "my_date": self.d1, "their_date": self.d1})
+        swap = SwapRequest.objects.get()
+        r = self.client.post(reverse("swap_cancel", args=[swap.pk]), {"next": "https://evil.example/"})
+        self.assertEqual(r["Location"], reverse("my_requests"))
+
     def test_swap_to_off_survives_rebuild(self):
         """Giving a shift to someone who was off leaves a locked R, which the scheduler keeps."""
         Assignment.objects.filter(line=self.l_sn2, date=self.d1).delete()
@@ -419,6 +427,22 @@ class LoginLockTests(TestCase):
         cache.clear()
         r = self.client.post(reverse("login"), {"username": "u1", "password": "right-pass-123!"})
         self.assertEqual(r.status_code, 302)
+
+    def test_changing_address_does_not_allow_more_guesses(self):
+        from django.core.cache import cache
+        cache.clear()
+        get_user_model().objects.create_user("u1", password="right-pass-123!")
+        for i in range(20):
+            self.client.post(reverse("login"), {"username": "u1", "password": "wrong"}, HTTP_X_REAL_IP=f"10.0.0.{i}")
+        r = self.client.post(reverse("login"), {"username": "u1", "password": "right-pass-123!"},
+                             HTTP_X_REAL_IP="10.0.1.1")
+        self.assertContains(r, "Too many failed attempts")
+        cache.clear()
+
+    def test_admin_sign_in_goes_through_locking_login(self):
+        r = self.client.get("/admin/login/")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r["Location"].startswith(reverse("login")))
 
 
 class PrepareTestCommandTests(RosterTestCase):
