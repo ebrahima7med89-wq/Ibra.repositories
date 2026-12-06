@@ -135,3 +135,8 @@ class JobsEquipmentBillingTests(CareTests):
         self.assertEqual(Equipment.objects.get().status, "with_patient")
         self.client.force_login(self.nurse)
         self.assertContains(self.client.get(reverse("care_patient", args=[self.p.pk])), "Oxygen concentrator")
+
+    def test_patient_pages_are_not_kept_in_browser_cache(self):
+        self.client.force_login(self.nurse)
+        r = self.client.get(reverse("care_patient", args=[self.p.pk]))
+        self.assertIn("no-store", r["Cache-Control"])

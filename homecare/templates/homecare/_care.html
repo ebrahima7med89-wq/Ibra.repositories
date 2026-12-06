@@ -1,2 +1,2 @@
 {% load static %}<link rel="stylesheet" href="{% static 'homecare/care.css' %}">
-<script src="{% static 'homecare/care.js' %}" defer data-sw="{% url 'care_sw' %}"></script>
+<script src="{% static 'homecare/care.js' %}" defer data-sw="{% url 'care_sw' %}" data-user="{{ user.pk }}"></script>

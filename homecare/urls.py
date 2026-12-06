@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.decorators.cache import never_cache
 
 from . import views
 
@@ -19,3 +20,8 @@ urlpatterns = [
     path("equipment/<int:pk>/edit", views.equipment_edit, name="care_equipment_edit"),
     path("billing/", views.billing, name="care_billing"),
 ]
+
+# Patient pages must not stay in the browser's cache, where Back could show them after sign-out.
+# (Offline copies live in the service worker's cache, which the login page clears.)
+for _p in urlpatterns:
+    _p.callback = never_cache(_p.callback)
