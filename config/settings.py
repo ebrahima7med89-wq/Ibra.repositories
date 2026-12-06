@@ -20,9 +20,10 @@ def env_bool(name, default=False):
 
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-key-change-me")
-DEBUG = env_bool("DEBUG", True)
+# Off unless asked for: a server that forgets to set DEBUG must not show error pages with code and settings.
+DEBUG = env_bool("DEBUG", False)
 if not DEBUG and SECRET_KEY.startswith("dev-only") and os.environ.get("SECRET_KEY") != "build":
-    raise RuntimeError("Set a real SECRET_KEY environment variable before running with DEBUG=false")
+    raise RuntimeError("Set a real SECRET_KEY environment variable (or DEBUG=true on your own computer)")
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
@@ -34,6 +35,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "roster",
+    "homecare",
 ]
 
 MIDDLEWARE = [
@@ -112,6 +114,10 @@ STORAGES = {
     },
 }
 
+# Shared by all server processes, so the login lock counts every attempt (memory cache is per process).
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+                      "LOCATION": os.environ.get("CACHE_DIR", BASE_DIR / ".cache")}}
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
@@ -122,7 +128,7 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
-    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "3600"))
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000"))
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
 

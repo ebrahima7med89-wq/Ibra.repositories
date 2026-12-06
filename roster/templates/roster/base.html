@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Nursing Roster{% endblock %} · {{ org.name|default:"Nursing Roster" }}</title>
   <link rel="stylesheet" href="{% static 'roster/app.css' %}">
+  {% block head %}{% endblock %}
 </head>
 <body class="{% if membership %}has-sidebar{% endif %}">
 {% if membership %}
@@ -19,6 +20,14 @@
     <a href="{% url 'my_schedule' %}" class="{% if u == 'my_schedule' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="calendar" %}</span>My schedule</a>
     <a href="{% url 'my_requests' %}" class="{% if u == 'my_requests' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="message" %}</span>My requests
       {% if badges.my_swaps %}<span class="badge">{{ badges.my_swaps }}</span>{% endif %}</a>
+    {% endif %}
+
+    <div class="nav-label">Home care</div>
+    <a href="{% url 'care_patients' %}" class="{% if u == 'care_patients' or u == 'care_patient' or u == 'care_patient_edit' or u == 'care_patient_new' or u == 'care_visit' or u == 'care_visit_new' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="users" %}</span>Patients</a>
+    <a href="{% url 'care_jobs' %}" class="{% if u == 'care_jobs' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="clipboard" %}</span>Job orders</a>
+    {% if membership.role == "admin" or membership.role == "don" or membership.role == "supervisor" %}
+    <a href="{% url 'care_equipment' %}" class="{% if u|slice:':14' == 'care_equipment' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="sliders" %}</span>Equipment</a>
+    <a href="{% url 'care_billing' %}" class="{% if u == 'care_billing' %}active{% endif %}"><span class="ic">{% include "roster/_icon.html" with name="table" %}</span>Billing</a>
     {% endif %}
 
     {% if membership.role != "staff" %}

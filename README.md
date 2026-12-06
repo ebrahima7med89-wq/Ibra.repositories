@@ -19,6 +19,7 @@ cd nurse-roster
 python -m venv .venv
 # Windows:  .venv\Scripts\activate        macOS/Linux:  source .venv/bin/activate
 pip install -r requirements.txt
+python -c "open('.env','w').write('DEBUG=true\n')"   # test mode, on your own computer only
 python manage.py migrate
 python manage.py import_workbook "Nursing Schedule.xlsx" --org "Your Hospital Name"
 python manage.py create_demo_users          # one login per role, password ChangeMe!2026
@@ -175,3 +176,27 @@ roster/exporter.py      roster → Excel
 roster/views.py, templates/, static/   web pages + grid editor (roster.js)
 roster/tests.py         automated tests
 ```
+
+---
+
+## Home care records (nurses' phone app)
+
+The `homecare` app, at `/care/`, is a simple patient record for home and in-hospital private nursing,
+built for phones.
+
+- **Patients**: patient file, allergies, diagnosis, care plan, medicines, family contact. A nurse sees only
+  the patients assigned to them; Administrator, DON and Supervisor see everyone.
+- **Job orders**: the office orders a procedure for a patient (set up procedures, with price, steps and
+  supplies to bring, under *Setup → Procedures*). The nurse ticks it off inside a visit.
+- **Visits**: vitals (out-of-range values are flagged), medicines given/held/refused, care given, clinical
+  notes and a short note for the family. Saved visits can't be edited in the app.
+- **Family note**: built in Arabic or English and sent with one tap on WhatsApp, only if the family
+  consented.
+- **Equipment**: where each device is (available, with a patient, in maintenance).
+- **Billing**: a finished job order is charged at the procedure's price; add other charges by hand
+  (e.g. a weekly plan) and mark a patient's charges paid.
+- **No signal**: typing is kept on the phone; a visit saved offline waits on the phone and sends itself
+  later (sent twice, it is stored once). Pages opened before are viewable offline; signing in again
+  clears them.
+- **Privacy (Egypt law 151/2020)**: visits need a signed-consent date on the patient file; every view and
+  change of a record goes to the activity log.

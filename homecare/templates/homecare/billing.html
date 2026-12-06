@@ -1,0 +1,19 @@
+{% extends "roster/base.html" %}
+{% block title %}Billing{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Billing</h1><p class="muted">Unpaid: <strong>{{ total|floatformat:"0g" }} EGP</strong>. Finished job orders are charged automatically at the procedure's price.</p></div></div>
+<div class="care-list">
+{% for p, items, sub in rows %}
+  <div class="card">
+    <div class="care-row"><a href="{% url 'care_patient' p.pk %}"><strong>{{ p.name }}</strong></a>
+      <form method="post" action="{% url 'care_patient_paid' p.pk %}">{% csrf_token %}<strong>{{ sub|floatformat:"0g" }} EGP</strong> <button class="btn small">Mark all paid</button></form></div>
+    <table class="list small">{% for c in items %}<tr><td>{{ c.date|date:"j M" }}</td><td>{{ c.description }}</td><td style="text-align:right">{{ c.amount|floatformat:"0g" }}</td></tr>{% endfor %}</table>
+  </div>
+{% empty %}<div class="card muted">Nothing unpaid.</div>{% endfor %}
+</div>
+<h2>Add a charge</h2>
+<form method="post" class="card care-form">{% csrf_token %}{% include "homecare/_fields.html" with form=form %}<button class="btn primary">Add charge</button></form>
+{% if paid %}<h2>Recently paid</h2>
+<table class="list small">{% for c in paid %}<tr><td>{{ c.paid_on|date:"j M" }}</td><td>{{ c.patient.name }}</td><td>{{ c.description }}</td><td style="text-align:right">{{ c.amount|floatformat:"0g" }}</td></tr>{% endfor %}</table>{% endif %}
+{% endblock %}

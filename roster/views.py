@@ -165,7 +165,7 @@ def my_schedule(request):
                 "roster__unit", "section"):
             cells = {a.date.isoformat(): a.code for a in l.assignments.all()}
             lines.append({"line": l, "cells": cells, "stats": services.line_stats(cells, l, cmap),
-                          "cells_json": json.dumps(cells)})
+                          "cells_json": json.dumps(cells).replace("<", "\\u003c")})
     days = period.days if period else []
     return render(request, "roster/my_schedule.html", {
         "period": period, "periods": Period.objects.filter(org=request.org),

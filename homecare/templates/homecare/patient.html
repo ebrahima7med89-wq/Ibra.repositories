@@ -1,0 +1,68 @@
+{% extends "roster/base.html" %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block content %}
+<div id="offline-banner" class="alert care-queue" hidden></div>
+<div class="page-head">
+  <div><a class="small" href="{% url 'care_patients' %}">← Patients</a>
+    <h1>{{ p.name }}</h1>{% if p.name_ar %}<div class="muted" dir="rtl">{{ p.name_ar }}</div>{% endif %}
+    <p class="muted small">{% if p.sex %}{{ p.get_sex_display }}{% endif %}{% if p.date_of_birth %} · born {{ p.date_of_birth|date:"j M Y" }} ({{ p.date_of_birth|timesince }}){% endif %}{% if p.phone %} · <a href="tel:{{ p.phone }}">{{ p.phone }}</a>{% endif %}</p></div>
+  <div class="toolbar">
+    {% if is_manager %}<a class="btn" href="{% url 'care_patient_edit' p.pk %}">Edit</a>{% endif %}
+    {% if p.consent_date %}<a class="btn primary care-big" href="{% url 'care_visit_new' p.pk %}">Start visit</a>{% endif %}
+  </div>
+</div>
+{% if not p.consent_date %}<div class="alert">No signed consent on file. Visits can't be recorded until the nursing office adds the consent date.</div>{% endif %}
+{% if p.allergies %}<div class="alert"><strong>Allergies:</strong> {{ p.allergies }}</div>{% endif %}
+
+<div class="care-cols">
+  <section class="card">
+    <h3>Care</h3>
+    <dl class="care-dl">
+      <dt>Diagnosis</dt><dd>{{ p.diagnosis|linebreaksbr|default:"—" }}</dd>
+      <dt>Care plan</dt><dd>{{ p.care_plan|linebreaksbr|default:"—" }}</dd>
+      <dt>Address</dt><dd>{{ p.address|linebreaksbr|default:"—" }}</dd>
+      <dt>Family</dt><dd>{{ p.family_name|default:"—" }}{% if p.family_whatsapp %} · +{{ p.family_whatsapp }}{% endif %}
+        {% if not p.family_updates_consent %}<div class="muted small">No consent to send visit notes</div>{% endif %}</dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h3>Medicines</h3>
+    {% for m in meds %}<div class="care-med">{{ m.name }} <span class="muted">{{ m.dose }} {{ m.route }} {{ m.frequency }}</span></div>
+    {% empty %}<p class="muted">None recorded.</p>{% endfor %}
+  </section>
+</div>
+
+<h2>Job orders</h2>
+<div class="care-list">
+{% for j in jobs %}<div class="card">
+  <div class="care-row"><div><strong>{{ j.procedure.name }}</strong> <span class="muted small">due {{ j.due_date|date:"D j M" }} · {% if j.nurse %}{{ j.nurse.get_full_name|default:j.nurse.username }}{% else %}any nurse{% endif %}</span>
+    {% if j.notes %}<div class="small">{{ j.notes }}</div>{% endif %}</div>
+    {% if is_manager %}<form method="post" action="{% url 'care_job_cancel' j.pk %}">{% csrf_token %}<button class="btn small">Cancel</button></form>{% endif %}</div>
+  {% include "homecare/_job_steps.html" with proc=j.procedure %}
+</div>{% empty %}<div class="card muted">No open job orders.</div>{% endfor %}
+{% if job_form %}<details class="card"><summary>Add a job order</summary>
+  <form method="post" action="{% url 'care_job_new' p.pk %}" class="care-form" style="margin-top:10px">{% csrf_token %}{% include "homecare/_fields.html" with form=job_form %}<button class="btn primary">Add job order</button></form>
+</details>{% endif %}
+</div>
+
+<div class="care-cols" style="margin-top:12px">
+  <section class="card"><h3>Equipment at the patient</h3>
+    {% for e in equipment %}<div class="care-med">{{ e.name }} <span class="muted small">{{ e.serial_no }}{% if e.since %} · since {{ e.since|date:"j M" }}{% endif %}</span></div>
+    {% empty %}<p class="muted">None.</p>{% endfor %}</section>
+  {% if is_manager %}<section class="card"><h3>Account</h3>
+    <div class="kpi"><span class="v">{{ unpaid|floatformat:"0g" }} EGP</span><span class="l">unpaid</span></div>
+    <a class="small" href="{% url 'care_billing' %}">Billing</a></section>{% endif %}
+</div>
+
+<h2>Visits</h2>
+<div class="care-list">
+{% for v in visits %}
+  <a class="card care-row" href="{% url 'care_visit' v.pk %}">
+    <div><strong>{{ v.started_at|date:"D j M, H:i" }}</strong> <span class="muted">· {{ v.get_setting_display }} · {% if v.nurse %}{{ v.nurse.get_full_name|default:v.nurse.username }}{% endif %}</span>
+      <div class="small">{% if v.bp_systolic %}BP {{ v.bp_systolic }}/{{ v.bp_diastolic }} {% endif %}{% if v.pulse %}· P {{ v.pulse }} {% endif %}{% if v.temperature %}· T {{ v.temperature }} {% endif %}{% if v.spo2 %}· SpO₂ {{ v.spo2 }}%{% endif %}</div></div>
+    <div>{% for f in v.flags %}<span class="pill care-flag">{{ f }}</span> {% endfor %}</div>
+  </a>
+{% empty %}<div class="card muted">No visits yet.</div>{% endfor %}
+</div>
+{% endblock %}
