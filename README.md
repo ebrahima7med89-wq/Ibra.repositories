@@ -200,3 +200,33 @@ built for phones.
   clears them.
 - **Privacy (Egypt law 151/2020)**: visits need a signed-consent date on the patient file; every view and
   change of a record goes to the activity log.
+
+## Website bookings and online payments (`/api/`)
+
+One small JSON API that the website and the nurse app share. Every key and phone number comes
+from environment variables (see `.env.example`); nothing secret is in the code.
+
+| Address | Who | What |
+|---|---|---|
+| `POST /api/bookings` | website (public) | Saves an assessment request and alerts the team by email and/or WhatsApp. Spam guard: hidden field + 5 requests per hour per address. Only sites in `API_ALLOWED_ORIGINS` can call it from a browser. |
+| `GET /api/plans` | website (public) | Active services and prices (EGP) from *Procedures*. |
+| `GET /api/jobs` | signed-in nurse | Their open job orders (managers: all). |
+| `POST /api/patients/<id>/payment-link` | manager | One Paymob checkout link for all the patient's unpaid charges. Also a button on *Billing*, which offers to send the link on WhatsApp. |
+| `POST /api/payments/paymob` | Paymob | Payment result. Accepted only with a valid HMAC signature and the exact amount; marks the charges paid. |
+
+Requests appear in *Admin → Booking requests*; payments in *Admin → Payments*.
+
+Set up:
+1. **Bookings by email:** `BOOKING_EMAIL_TO` plus `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`
+   (for Gmail, an app password). With no `EMAIL_HOST`, alerts are printed in the server log.
+2. **Bookings by WhatsApp (optional):** a WhatsApp Business account on Meta's Cloud API, a message
+   template named `new_booking` with 4 body variables (name, phone, service, date and time), then
+   `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `BOOKING_WHATSAPP_TO`.
+3. **Payments:** a Paymob merchant account. From its dashboard copy the secret key, public key, HMAC
+   secret and the integration IDs (card, mobile wallet) into `PAYMOB_*`, and set the
+   *Transaction processed callback* to `https://<your server>/api/payments/paymob`.
+   Use Paymob's test keys first.
+4. **Website:** set `BOOKING_API` at the top of the website's script to this server's address,
+   and add the website's address to `API_ALLOWED_ORIGINS`.
+
+Run its tests with `python manage.py test api`.

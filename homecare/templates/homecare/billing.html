@@ -1,13 +1,51 @@
 {% extends "roster/base.html" %}
-{% block title %}Billing{% endblock %}
-{% block head %}{% include "homecare/_care.html" %}{% endblock %}
+{% block title %}Billing<script>
+// Ask Paymob for a checkout link, then offer to send it to the family on WhatsApp.
+document.addEventListener("click", async function (e) {
+  var b = e.target.closest("[data-pay]"); if (!b) return;
+  var out = b.closest(".card").querySelector(".pay-out"), tok = b.form.querySelector("[name=csrfmiddlewaretoken]").value;
+  b.disabled = true; out.hidden = false; out.textContent = "Creating link…";
+  try {
+    var r = await fetch(b.dataset.pay, {method: "POST", headers: {"X-CSRFToken": tok}}), d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Could not create the link");
+    var msg = "VIP Care: your payment for " + b.dataset.name + " is " + Number(d.amount).toLocaleString() + " EGP. Pay securely here: " + d.url;
+    out.innerHTML = "";
+    var a = document.createElement("a"); a.href = d.url; a.target = "_blank"; a.textContent = d.url; out.append("Link: ", a);
+    if (b.dataset.wa) { var w = document.createElement("a"); w.className = "btn small"; w.target = "_blank";
+      w.href = "https://wa.me/" + b.dataset.wa + "?text=" + encodeURIComponent(msg); w.textContent = "Send on WhatsApp"; out.append(" ", w); }
+  } catch (err) { out.textContent = err.message; }
+  b.disabled = false;
+});
+</script>
+{% endblock %}
+{% block head %}{% include "homecare/_care.html" %}<script>
+// Ask Paymob for a checkout link, then offer to send it to the family on WhatsApp.
+document.addEventListener("click", async function (e) {
+  var b = e.target.closest("[data-pay]"); if (!b) return;
+  var out = b.closest(".card").querySelector(".pay-out"), tok = b.form.querySelector("[name=csrfmiddlewaretoken]").value;
+  b.disabled = true; out.hidden = false; out.textContent = "Creating link…";
+  try {
+    var r = await fetch(b.dataset.pay, {method: "POST", headers: {"X-CSRFToken": tok}}), d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Could not create the link");
+    var msg = "VIP Care: your payment for " + b.dataset.name + " is " + Number(d.amount).toLocaleString() + " EGP. Pay securely here: " + d.url;
+    out.innerHTML = "";
+    var a = document.createElement("a"); a.href = d.url; a.target = "_blank"; a.textContent = d.url; out.append("Link: ", a);
+    if (b.dataset.wa) { var w = document.createElement("a"); w.className = "btn small"; w.target = "_blank";
+      w.href = "https://wa.me/" + b.dataset.wa + "?text=" + encodeURIComponent(msg); w.textContent = "Send on WhatsApp"; out.append(" ", w); }
+  } catch (err) { out.textContent = err.message; }
+  b.disabled = false;
+});
+</script>
+{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Billing</h1><p class="muted">Unpaid: <strong>{{ total|floatformat:"0g" }} EGP</strong>. Finished job orders are charged automatically at the procedure's price.</p></div></div>
 <div class="care-list">
 {% for p, items, sub in rows %}
   <div class="card">
     <div class="care-row"><a href="{% url 'care_patient' p.pk %}"><strong>{{ p.name }}</strong></a>
-      <form method="post" action="{% url 'care_patient_paid' p.pk %}">{% csrf_token %}<strong>{{ sub|floatformat:"0g" }} EGP</strong> <button class="btn small">Mark all paid</button></form></div>
+      <form method="post" action="{% url 'care_patient_paid' p.pk %}">{% csrf_token %}<strong>{{ sub|floatformat:"0g" }} EGP</strong> <button class="btn small">Mark all paid</button>
+        <button class="btn small" type="button" data-pay="{% url 'api_payment_link' p.pk %}" data-wa="{{ p.family_whatsapp }}" data-name="{{ p.name }}">Online payment link</button></form></div>
+    <p class="pay-out muted" hidden></p>
     <table class="list small">{% for c in items %}<tr><td>{{ c.date|date:"j M" }}</td><td>{{ c.description }}</td><td style="text-align:right">{{ c.amount|floatformat:"0g" }}</td></tr>{% endfor %}</table>
   </div>
 {% empty %}<div class="card muted">Nothing unpaid.</div>{% endfor %}
@@ -16,4 +54,22 @@
 <form method="post" class="card care-form">{% csrf_token %}{% include "homecare/_fields.html" with form=form %}<button class="btn primary">Add charge</button></form>
 {% if paid %}<h2>Recently paid</h2>
 <table class="list small">{% for c in paid %}<tr><td>{{ c.paid_on|date:"j M" }}</td><td>{{ c.patient.name }}</td><td>{{ c.description }}</td><td style="text-align:right">{{ c.amount|floatformat:"0g" }}</td></tr>{% endfor %}</table>{% endif %}
+<script>
+// Ask Paymob for a checkout link, then offer to send it to the family on WhatsApp.
+document.addEventListener("click", async function (e) {
+  var b = e.target.closest("[data-pay]"); if (!b) return;
+  var out = b.closest(".card").querySelector(".pay-out"), tok = b.form.querySelector("[name=csrfmiddlewaretoken]").value;
+  b.disabled = true; out.hidden = false; out.textContent = "Creating link…";
+  try {
+    var r = await fetch(b.dataset.pay, {method: "POST", headers: {"X-CSRFToken": tok}}), d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Could not create the link");
+    var msg = "VIP Care: your payment for " + b.dataset.name + " is " + Number(d.amount).toLocaleString() + " EGP. Pay securely here: " + d.url;
+    out.innerHTML = "";
+    var a = document.createElement("a"); a.href = d.url; a.target = "_blank"; a.textContent = d.url; out.append("Link: ", a);
+    if (b.dataset.wa) { var w = document.createElement("a"); w.className = "btn small"; w.target = "_blank";
+      w.href = "https://wa.me/" + b.dataset.wa + "?text=" + encodeURIComponent(msg); w.textContent = "Send on WhatsApp"; out.append(" ", w); }
+  } catch (err) { out.textContent = err.message; }
+  b.disabled = false;
+});
+</script>
 {% endblock %}
