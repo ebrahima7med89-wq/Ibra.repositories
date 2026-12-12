@@ -148,7 +148,7 @@ def env_list(name, default=""):
     return [x.strip() for x in os.environ.get(name, default).split(",") if x.strip()]
 
 
-# Website + nurse app API (api/). Sites allowed to call the public API, e.g. https://vipcare.example
+# Website + nurse app API (api/). Sites allowed to call the public API, e.g. https://loyalcare.example
 API_ALLOWED_ORIGINS = env_list("API_ALLOWED_ORIGINS")
 SITE_ORG_SLUG = os.environ.get("SITE_ORG_SLUG", "")  # organization that receives website bookings
 
@@ -161,7 +161,7 @@ EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "VIP Care <no-reply@localhost>")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "LoyalCare <no-reply@localhost>")
 # WhatsApp Cloud API (Meta). The template must be approved in WhatsApp Manager first.
 WHATSAPP_TOKEN = os.environ.get("WHATSAPP_TOKEN", "")
 WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")

@@ -15,7 +15,7 @@ from .models import Charge, Equipment, MedDose, Patient, Visit
 class CareTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.org = Organization.objects.create(name="VIP Care", slug="vip")
+        cls.org = Organization.objects.create(name="LoyalCare", slug="loyalcare")
         other = Organization.objects.create(name="Other", slug="other")
         User = get_user_model()
 

@@ -33,7 +33,7 @@ class FakeResponse:
         return self.data
 
 
-@override_settings(BOOKING_EMAIL_TO=["team@vip.test"], API_ALLOWED_ORIGINS=["https://vip.test"])
+@override_settings(BOOKING_EMAIL_TO=["team@loyalcare.test"], API_ALLOWED_ORIGINS=["https://loyalcare.test"])
 class BookingTests(TestCase):
     setUpTestData = classmethod(care_tests.CareTests.setUpTestData.__func__)
 
@@ -41,15 +41,15 @@ class BookingTests(TestCase):
         cache.clear()
 
     def post(self, **data):
-        body = {"name": "Sara", "phone": "+20 100 123 4567", "service": "VIP Day Nurse",
+        body = {"name": "Sara", "phone": "+20 100 123 4567", "service": "Day Nurse",
                 "preferred_date": "2099-01-01", "notes": "Mother, diabetic", **data}
         return self.client.post(reverse("api_booking"), json.dumps(body), content_type="application/json",
-                                HTTP_ORIGIN="https://vip.test")
+                                HTTP_ORIGIN="https://loyalcare.test")
 
     def test_booking_saved_and_team_emailed(self):
         r = self.post()
         self.assertEqual(r.status_code, 201)
-        self.assertEqual(r["Access-Control-Allow-Origin"], "https://vip.test")
+        self.assertEqual(r["Access-Control-Allow-Origin"], "https://loyalcare.test")
         b = BookingRequest.objects.get()
         self.assertEqual((b.org, b.notified), (self.org, "email"))
         self.assertIn("Mother, diabetic", mail.outbox[0].body)
