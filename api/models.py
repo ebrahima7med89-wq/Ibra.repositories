@@ -35,7 +35,7 @@ class BookingRequest(models.Model):
 
     def summary(self):
         return "\n".join([
-            "New VIP Care assessment request",
+            "New LoyalCare assessment request",
             f"Name: {self.name}", f"Phone: {self.phone}", f"Service: {self.service or '-'}",
             f"For: {self.care_for or '-'}",
             f"Date: {self.preferred_date or '-'} ({self.preferred_time or '-'})",

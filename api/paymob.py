@@ -34,7 +34,7 @@ def create_checkout(payment, notification_url):
         "amount": cents,
         "currency": "EGP",
         "payment_methods": settings.PAYMOB_INTEGRATION_IDS,
-        "items": [{"name": "VIP Care services", "amount": cents, "quantity": 1,
+        "items": [{"name": "LoyalCare services", "amount": cents, "quantity": 1,
                    "description": f"Care for {p.name}"[:255]}],
         # Paymob requires billing details; "NA" is its accepted filler for ones we don't collect.
         "billing_data": {"first_name": first or "NA", "last_name": last or "NA",
