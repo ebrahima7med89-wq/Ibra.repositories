@@ -210,6 +210,8 @@ from environment variables (see `.env.example`); nothing secret is in the code.
 |---|---|---|
 | `POST /api/bookings` | website (public) | Saves an assessment request and alerts the team by email and/or WhatsApp. Spam guard: hidden field + 5 requests per hour per address. Only sites in `API_ALLOWED_ORIGINS` can call it from a browser. |
 | `GET /api/plans` | website (public) | Active services and prices (EGP) from *Procedures*. |
+| `POST /api/assistant` | website (public) | The AI assistant for families. Send `{"message": "...", "conversation": "<id from the last reply, or leave out>"}`; returns `reply`, `conversation` and `booking` (the saved request, if any). |
+| `POST /api/staff-assistant` | signed-in staff | The same assistant, with the open jobs that person may see. |
 | `GET /api/jobs` | signed-in nurse | Their open job orders (managers: all). |
 | `POST /api/patients/<id>/payment-link` | manager | One Paymob checkout link for all the patient's unpaid charges. Also a button on *Billing*, which offers to send the link on WhatsApp. |
 | `POST /api/payments/paymob` | Paymob | Payment result. Accepted only with a valid HMAC signature and the exact amount; marks the charges paid. |
@@ -230,3 +232,23 @@ Set up:
    and add the website's address to `API_ALLOWED_ORIGINS`.
 
 Run its tests with `python manage.py test api`.
+
+### The assistant
+
+It is off until `ANTHROPIC_API_KEY` is set. It has eight layers, all in `api/assistant.py`:
+
+| Layer | Here |
+|---|---|
+| 1. Model | Claude, through the official API |
+| 2. System prompt | `api/assistant_prompt.md`: voice, limits, medical safety, never recommend competitors |
+| 3. Our own data | `api/assistant_facts.md` plus the live prices in *Setup → Procedures*. All of it is sent with every message; a search index (embeddings) is only worth adding when the facts pass about 20 pages |
+| 4. Tools | Families: save a care request, which alerts the team. Staff: list their open jobs. Called directly, not over MCP, because they are part of this same app |
+| 5. Access | Families never get staff tools; staff see only what their own sign-in allows, and no patient names |
+| 6. Guardrails | Blocks "ignore your instructions" messages; replaces phone numbers and removes ID and card numbers before anything goes to the AI; blocks any price that is not on our list; puts the 123 line first when a message sounds like an emergency |
+| 7. Cache and router | A repeated first question is answered from cache for an hour; short first questions go to the small model; `ASSISTANT_DAILY_LIMIT` caps the bill |
+| 8. Observability | Every message is in *Admin → Assistant turns* with its steps, safety flags, model and cost, and is deleted after 90 days. `python manage.py assistant_eval` asks the real assistant the questions in `api/assistant_evals.json` and fails if an answer breaks a rule; `deploy/update.sh` runs it before every update goes live |
+
+To change what it says, edit the two `.md` files, run `assistant_eval`, then update the server.
+
+Names and care details a family types are still sent to Anthropic outside Egypt. Tell families so next to the
+chat box, and check this with whoever handles your data-protection (PDPL) licence before going live.

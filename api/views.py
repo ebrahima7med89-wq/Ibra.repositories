@@ -1,13 +1,11 @@
 """JSON API shared by the website (public booking form, price list) and the nurse app
 (signed-in job list, payment links), plus Paymob's payment webhook."""
-import datetime as dt
 import json
 import logging
 import uuid
 from functools import wraps
 
 from django.conf import settings
-from django.core.cache import cache
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -20,12 +18,11 @@ from homecare.models import Procedure
 from homecare.views import _manager, _open_jobs, _patients
 from roster.models import AuditLog, Organization
 
-from . import notify, paymob
-from .models import BookingRequest, Payment
+from . import assistant, bookings, paymob
+from .models import Payment
 
 log = logging.getLogger(__name__)
-BOOKINGS_PER_HOUR = 5
-LIMITS = {"name": 120, "phone": 30, "service": 120, "care_for": 60, "preferred_time": 60, "area": 200, "notes": 2000}
+MESSAGES_PER_HOUR = 30
 
 
 def _cors(response, request):
@@ -61,6 +58,19 @@ def signed_in(view):
     return wrapped
 
 
+def _ip(request):
+    return request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "")
+
+
+def _json(request):
+    """The JSON object in the request body, or None."""
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def _site_org():
     slug = settings.SITE_ORG_SLUG
     return Organization.objects.filter(slug=slug).first() if slug else Organization.objects.order_by("pk").first()
@@ -78,46 +88,57 @@ def plans(request):
 @public
 @require_POST
 def booking(request):
-    try:
-        data = json.loads(request.body or b"{}")
-        if not isinstance(data, dict):
-            raise ValueError
-    except ValueError:
+    data = _json(request)
+    if data is None:
         return JsonResponse({"error": "Send the form as JSON"}, status=400)
     if data.get("website"):  # hidden field that only spam robots fill in
         return JsonResponse({"ok": True}, status=201)
-    ip = request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "")
-    key = f"booking:{ip}"
-    if cache.get(key, 0) >= BOOKINGS_PER_HOUR:
+    ip = _ip(request)
+    if bookings.over_limit("booking", ip, bookings.BOOKINGS_PER_HOUR):
         return JsonResponse({"error": "Too many requests. Please call or WhatsApp us."}, status=429)
-
-    fields = {k: str(data.get(k) or "").strip()[:n] for k, n in LIMITS.items()}
-    errors = {}
-    if not fields["name"]:
-        errors["name"] = "Please enter your name"
-    digits = sum(c.isdigit() for c in fields["phone"])
-    if not 7 <= digits <= 15:
-        errors["phone"] = "Please enter a phone number we can call"
-    date = None
-    if data.get("preferred_date"):
-        try:
-            date = dt.date.fromisoformat(str(data["preferred_date"]))
-        except ValueError:
-            errors["preferred_date"] = "Please choose a date"
-        else:
-            if date < timezone.localdate():
-                errors["preferred_date"] = "Please choose today or a later date"
+    fields, errors = bookings.clean(data)
     if errors:
         return JsonResponse({"errors": errors}, status=400)
     org = _site_org()
     if org is None:
         return JsonResponse({"error": "Bookings are not set up yet"}, status=503)
-
-    cache.set(key, cache.get(key, 0) + 1, 3600)
-    b = BookingRequest.objects.create(org=org, preferred_date=date, **fields)
-    b.notified = notify.booking_alert(b)
-    b.save(update_fields=["notified"])
+    b = bookings.create(org, fields, ip)
     return JsonResponse({"ok": True, "id": b.pk}, status=201)
+
+
+def _ask(request, org, user=None):
+    if not assistant.configured() or org is None:
+        return JsonResponse({"error": "The assistant is not switched on yet"}, status=503)
+    data = _json(request)
+    text = str((data or {}).get("message") or "").strip()
+    if not text or len(text) > assistant.MAX_CHARS:
+        return JsonResponse({"error": f"Send a message of up to {assistant.MAX_CHARS} characters"}, status=400)
+    try:
+        conversation = uuid.UUID(str(data["conversation"])) if data.get("conversation") else uuid.uuid4()
+    except ValueError:
+        return JsonResponse({"error": "Unknown conversation"}, status=400)
+    ip = _ip(request)
+    if bookings.over_limit("assistant", ip, MESSAGES_PER_HOUR):
+        return JsonResponse({"error": "Too many messages. Please call or WhatsApp us."}, status=429)
+    bookings.count("assistant", ip)
+    turn = assistant.answer(org, text, conversation, ip=ip, user=user,
+                            jobs=_open_jobs(request) if user else None)
+    return JsonResponse({"conversation": str(conversation), "reply": turn.shown_reply(),
+                         "booking": turn.booking_id})
+
+
+@public
+@require_POST
+def ask(request):
+    """The assistant for families: answers from our own facts and can save a care request."""
+    return _ask(request, _site_org())
+
+
+@signed_in
+@require_POST
+def ask_staff(request):
+    """The same assistant for signed-in staff. It sees only the job orders this person may see."""
+    return _ask(request, request.org, request.user)
 
 
 @signed_in

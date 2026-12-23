@@ -1,6 +1,7 @@
 """Booking requests from the website and online payments for weekly bills."""
 import uuid
 
+from django.conf import settings
 from django.db import models
 
 from homecare.models import Charge, Patient
@@ -67,3 +68,39 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.patient} {self.amount} EGP ({self.get_status_display()})"
+
+
+class AssistantTurn(models.Model):
+    """One message to the assistant and its answer: the log used to find out why an answer was wrong.
+    Phone numbers are replaced by [phone 1] in the texts. Deleted after 90 days (assistant.KEEP_DAYS)."""
+
+    org = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="assistant_turns")
+    conversation = models.UUIDField(db_index=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
+                             help_text="Empty for families on the website")
+    question = models.TextField()
+    reply = models.TextField(blank=True)
+    phones = models.JSONField(default=list, blank=True)
+    booking = models.ForeignKey(BookingRequest, null=True, blank=True, on_delete=models.SET_NULL)
+    model = models.CharField(max_length=60, blank=True, help_text="Empty when no AI call was needed")
+    flags = models.CharField(max_length=200, blank=True, help_text="Safety checks that fired")
+    steps = models.JSONField(default=list, blank=True, help_text="Each AI call and tool, with milliseconds")
+    input_tokens = models.PositiveIntegerField(default=0)
+    cached_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=9, decimal_places=5, default=0)
+    prompt_version = models.CharField(max_length=12, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.question[:60]}"
+
+    def shown_reply(self):
+        """The reply with the family's own phone number put back."""
+        text = self.reply
+        for i, phone in enumerate(self.phones, 1):
+            text = text.replace(f"[phone {i}]", phone)
+        return text

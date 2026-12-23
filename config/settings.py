@@ -178,3 +178,9 @@ PAYMOB_INTEGRATION_IDS = [int(x) if x.isdigit() else x for x in env_list("PAYMOB
 PAYMOB_INTENTION_URL = os.environ.get("PAYMOB_INTENTION_URL", "https://accept.paymob.com/v1/intention/")
 PAYMOB_CHECKOUT_URL = os.environ.get("PAYMOB_CHECKOUT_URL", "https://eg.checkout.paymob.com/")
 PAYMOB_RETURN_URL = os.environ.get("PAYMOB_RETURN_URL", "")  # where families land after paying, e.g. the website
+
+# Assistant (Claude API). Off until a key is set.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+ASSISTANT_MODEL = os.environ.get("ASSISTANT_MODEL", "claude-sonnet-5-6")  # bookings and harder questions
+ASSISTANT_SMALL_MODEL = os.environ.get("ASSISTANT_SMALL_MODEL", "claude-haiku-5-5")  # short first questions
+ASSISTANT_DAILY_LIMIT = int(os.environ.get("ASSISTANT_DAILY_LIMIT", "200"))  # AI answers a day, to cap the bill
